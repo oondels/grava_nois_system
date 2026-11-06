@@ -36,6 +36,7 @@ def operational_config_to_env(config: dict[str, Any]) -> dict[str, str]:
     cameras = [
         {
             "id": camera["id"],
+            **({"venue_id": camera["venueId"]} if "venueId" in camera else {}),
             **({"name": camera["name"]} if camera.get("name") is not None else {}),
             "enabled": camera.get("enabled", True),
             "source_type": camera.get("sourceType", "rtsp"),

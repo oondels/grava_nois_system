@@ -276,6 +276,8 @@ Para forçar recarga da config em memória (ex: testes), chame `reset_config_cac
 
 ## Configuração remota via MQTT
 
+Para fixed, `cameras[].venueId` opcional pertence à allowlist remota e exige UUID válido. Rental rejeita o vínculo. O snapshot de configuração inclui o campo quando presente; a persistência gerenciada usa `venue_id` em `GN_CAMERAS_JSON`, e `env_to_config.sh` restaura `venueId`. O campo ausente preserva o contrato legado. [Diagnóstico de rejeição e recuperação](CAMERA_VENUE_ASSIGNMENTS.md#rejeição-de-camerasvenueid-na-configuração-remota).
+
 O edge possui `DeviceConfigService` em `src/services/mqtt/device_config_service.py` para receber configuração operacional remota de forma separada do `CommandDispatcher`.
 
 Tópicos:

@@ -65,3 +65,27 @@ Pause capturas para alterar vínculos, confirme configuração e cadastro e só 
 retome e teste um clipe novo. Cadastro atual não corrige automaticamente capturas
 anteriores; preserve pendências e seus timestamps para reconciliação separada.
 Não desabilite o envio de `camera_id` nem edite o snapshot para contornar o 403.
+
+
+## Rejeição de cameras[].venueId na configuração remota
+
+A mensagem `cameras[].venueId não é permitido` pode vir da allowlist do receptor MQTT em `DeviceConfigService`. Foi reproduzida localmente: o schema de arquivo já aceitava UUID por câmera, mas a allowlist remota omitia venueId. O snapshot reportado e a conversão da configuração para o arquivo operacional também omitiam esse campo.
+
+A correção mantém venueId na allowlist, no snapshot, em `GN_CAMERAS_JSON` como venue_id e na regeneração de config.json. O conversor também reconhece venueId nesse JSON. A leitura legada preserva o vínculo e ignora câmera com UUID inválido, sem fallback silencioso para a quadra principal. Ausência do campo mantém o contrato anterior. Rental continua rejeitando atribuição de quadra por câmera na configuração remota.
+
+A assinatura, hash, expiração e identidade do envelope continuam obrigatórios. O venue_id principal do envelope não muda; venueId da câmera não altera o cliente/dispositivo. A API continua responsável por validar o vínculo cadastrado no mesmo cliente. Troca de câmera/quadra ainda exige aplicação com reinício quando indicado; aceitar o cadastro não confirma novo runtime.
+
+### Recuperar após a rejeição
+
+1. Confira a configuração reportada e a última aplicação confirmada. A versão rejeitada não comprova pausa nem ativação; preserve uma pausa já confirmada.
+2. Solicite a atualização da imagem do edge que contém esta correção pelos procedimentos autorizados de manutenção. Preserve runtime_config, credenciais e filas; atualizar apenas API/frontend ou apenas reiniciar a imagem antiga não corrige a allowlist.
+3. Após confirmar o novo runtime, sincronize a configuração pelo painel e confira os vínculos salvos. Reenvie a configuração conferida em nova versão pelos controles existentes; não remova venueId para contornar a validação.
+4. Se houver pending_restart, conclua o reinício e aguarde applied e o snapshot com a quadra correta em cada câmera.
+5. Valide clipes novos por quadra no Arena. Preserve vídeos antigos, pendências e timestamps originais.
+
+Se o painel ainda bloquear a preparação por divergência de estado, solicite reconciliação antes de retomar; não contorne os guards. API compatível deve preceder o edge e o frontend; configuração multicâmera só deve ser enviada após o edge corrigido estar disponível. Não há nova migration nem mudança de schema_version nesta correção. Rollback para imagem que perde venueId é incompatível com capturas/pendências já mapeadas.
+
+Os testes usam MQTT falso, arquivos temporários e conversão local com ambiente isolado. Reproduzir o erro e validar o código não confirma qual imagem está instalada nem atualiza o dispositivo real.
+
+
+Validação local da correção em 2026-11-06: os dois testes de aceitação remota/regeneração falharam antes da alteração, incluindo a mesma mensagem de rejeição reportada. Após a correção, 89 testes isolados passaram nos arquivos device_config_service, managed_camera_config, env_to_config_cli, configuration_snapshot, camera_config_startup, config_restart, camera_venue_delivery, worker_multi_camera e retry_upload. A validação cobre também UUID inválido, campos desconhecidos/sensíveis, rental, hash, expiração, aplicação pendente e preservação da origem. Nenhuma atualização de imagem ou operação em equipamento foi executada.

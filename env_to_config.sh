@@ -317,6 +317,8 @@ def build_cameras_section() -> list[dict]:
                 "enabled": enabled,
                 "sourceType": src_type,
             }
+            if "venue_id" in cam or "venueId" in cam:
+                entry["venueId"] = cam.get("venue_id", cam.get("venueId"))
             if name is not None:
                 entry["name"] = name
             if rtsp_ref:

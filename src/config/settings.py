@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+from uuid import UUID
 
 from src.config.config_loader import (
     OperationalConfig,
@@ -349,6 +350,13 @@ def load_capture_configs(base: Path, seg_time: int) -> List[CaptureConfig]:
                 continue
             camera_id = str(camera.get("id") or f"cam{idx:02d}").strip() or f"cam{idx:02d}"
             camera_name = camera.get("name")
+            venue_id = camera.get("venue_id", camera.get("venueId"))
+            if "venue_id" in camera or "venueId" in camera:
+                try:
+                    UUID(str(venue_id))
+                except (ValueError, TypeError, AttributeError):
+                    logger.warning("Câmera %s ignorada: vínculo de quadra inválido", camera_id)
+                    continue
             raw_token = camera.get("pico_trigger_token")
             pico_token = str(raw_token).strip() if raw_token else None
             configs.append(
@@ -358,9 +366,11 @@ def load_capture_configs(base: Path, seg_time: int) -> List[CaptureConfig]:
                     camera_name=str(camera_name) if camera_name is not None else None,
                     use_isolated_dirs=use_isolated_dirs,
                     pico_trigger_token=pico_token,
+                    venue_id=venue_id,
                 )
             )
-        if configs:
+        # A configured court must never silently fall back to the primary court.
+        if configs or any("venue_id" in camera or "venueId" in camera for camera in enabled_env):
             return configs
 
     if rtsp_urls_csv:

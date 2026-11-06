@@ -55,6 +55,76 @@ def _deep_update(target: dict, overrides: dict) -> None:
 
 
 class DeviceConfigServiceTests(unittest.TestCase):
+    def _mapped_camera_config(self) -> dict:
+        return self._desired_config({"cameras": [
+            {"id": "cam1", "venueId": "11111111-1111-4111-8111-111111111111", "enabled": False, "rtspUrl": "env:CAM1"},
+            {"id": "cam2", "venueId": "22222222-2222-4222-8222-222222222222", "enabled": False, "rtspUrl": "env:CAM2"},
+        ]})
+
+    def test_camera_venues_survive_remote_pending_startup_and_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            current = self._desired_config()
+            (base / "config.json").write_text(json.dumps(current))
+            client = _FakeMQTTClient()
+            service = self._service(base, client)
+            desired = self._mapped_camera_config()
+            service._handle_message(service.desired_topic, json.dumps(self._payload(desired)).encode())
+            report = client.published[-1][1]
+            self.assertEqual(report["status"], "pending_restart", report.get("rejection_reason"))
+            self.assertEqual(json.loads(service.pending_path.read_text())["cameras"], desired["cameras"])
+            self.assertEqual(json.loads((base / "config.json").read_text()), current)
+            applied = apply_pending_config_on_startup(base / "config.json")
+            self.assertIsNotNone(applied)
+            self.assertEqual(applied.status, "applied")
+            self.assertEqual(applied.reported_config["cameras"], desired["cameras"])
+            self.assertTrue(service.publish_state_snapshot())
+            snapshot = client.published[-1][1]
+            for actual, expected in zip(snapshot["reported_config"]["cameras"], desired["cameras"]):
+                self.assertEqual({key: actual[key] for key in expected}, expected)
+            self.assertEqual(snapshot["venue_id"], "venue-01")
+            self.assertEqual(snapshot["signature"], sign_state_snapshot_payload(payload=snapshot, device_secret="secret-123"))
+
+    def test_camera_venues_survive_operational_env_regeneration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            env_path = base / ".env"
+            env_path.write_text("CUSTOM_OPTION=fixture-only\n")
+            desired = self._mapped_camera_config()
+            persist_operational_config(env_path, desired)
+            target = base / "regenerated.json"
+            subprocess.run(["bash", "env_to_config.sh", str(env_path), str(target)],
+                cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True, text=True, timeout=10)
+            cameras = json.loads(target.read_text())["cameras"]
+            self.assertEqual([(c["id"], c.get("venueId")) for c in cameras],
+                [(c["id"], c["venueId"]) for c in desired["cameras"]])
+
+    def test_camera_venue_invalid_or_unknown_fields_preserve_current_config(self) -> None:
+        for field, value, reason in [("venueId", "invalid", "deve ser UUID"),
+                                    ("venueSecret", "fixture", "não é permitido"),
+                                    ("unexpected", True, "não é permitido")]:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                before = json.dumps(self._desired_config())
+                (base / "config.json").write_text(before)
+                service = self._service(base)
+                desired = self._mapped_camera_config()
+                desired["cameras"][0][field] = value
+                with self.assertRaisesRegex(RemoteConfigError, reason):
+                    service.process_desired_config(self._payload(desired))
+                self.assertEqual((base / "config.json").read_text(), before)
+                self.assertFalse(service.pending_path.exists())
+
+    def test_rental_still_rejects_camera_venue_mapping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            service = self._rental_service(Path(tmp))
+            payload = self._payload(self._mapped_camera_config())
+            payload.update(device_id="edge-rental-01", client_id=None, venue_id=None)
+            payload["signature"] = sign_desired_config_payload(payload=payload, device_secret="secret-rental")
+            with self.assertRaisesRegex(RemoteConfigError, "camera_venue_requires_fixed_device"):
+                service.process_desired_config(payload)
+            self.assertFalse(service.pending_path.exists())
+
     def test_unchanged_operational_env_does_not_create_second_backup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             env_path = Path(tmp) / ".env"
