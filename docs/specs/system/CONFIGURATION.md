@@ -432,3 +432,26 @@ Vínculos por câmera, ingestão e compatibilidade: [CAMERA_VENUE_ASSIGNMENTS](C
 
 
 O adaptador de snapshot legado projeta explicitamente os campos escalares da watermark; layout v2 continua no snapshot do pipeline de processamento. O contrato de sidecar inclui origem de câmera/quadra também no caso legado, com vínculo desabilitado.
+
+## Alinhamento com o provisionamento (2026-11-11)
+
+Os dois conversores preservam `venue_id`/`venueId` por câmera fixed e rejeitam UUID
+inválido, aliases divergentes e vínculo rental antes de escrever arquivos. O
+conversor do host deve ser atualizado em `/opt/.grn/bin` antes de recriar; atualizar
+somente o edge não substitui esse componente. O contrato cruzado testa configuração
+assinada e duas recriações com o runner real e efeitos Docker simulados, inclusive
+sem pendência no segundo boot, verificando quadras, hash e buffer efetivos.
+
+`GN_MAX_BUFFER_SECONDS` é configuração local via env. O loader também aceita
+`capture.bufferSeconds` em JSON local, mas esse campo não pertence à allowlist de
+configuração remota nem ao snapshot MQTT. Os conversores preservam a variável sem
+emiti-la no JSON gerenciado, evitando alterar hashes remotos. Validam capacidade
+mínima antes da escrita. Um override manual do JSON deve ser transferido
+explicitamente para o env antes de regenerar; caso contrário a conversão é recusada.
+
+A margem legada padrão é 5 px nos exemplos, conversores e runtime. Valores
+explícitos, inclusive 0 e 24, permanecem; layouts v2 e snapshots persistidos não são
+reescritos. Sem câmeras declaradas, o JSON gerenciado contém `cameras: []` e desativa
+captura. O conversor não exibe valores de credenciais RTSP em suas instruções.
+
+Roteiro no workspace: `grava_nois_config/docs/configuration-alignment.md`.

@@ -109,6 +109,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
+from uuid import UUID
 
 env_file   = sys.argv[1]
 output_file = sys.argv[2]
@@ -236,7 +237,7 @@ def _bool_value(value, default: bool = True) -> bool:
 # ---------------------------------------------------------------------------
 # Detecção de credenciais em URL RTSP
 # ---------------------------------------------------------------------------
-_RTSP_CRED_RE = re.compile(r"^rtsp://[^@/]+:[^@/]+@", re.IGNORECASE)
+_RTSP_CRED_RE = re.compile(r"^rtsps?://[^@/]+@", re.IGNORECASE)
 
 def has_rtsp_credentials(url: str) -> bool:
     """Retorna True se a URL RTSP contém 'user:pass@'."""
@@ -264,6 +265,23 @@ skipped_secrets: list[str] = []
 # ---------------------------------------------------------------------------
 # Seção cameras
 # ---------------------------------------------------------------------------
+def camera_venue(cam: dict):
+    if "venue_id" not in cam and "venueId" not in cam:
+        return None
+    if _str("GN_DEVICE_MODE", "fixed").strip().lower() != "fixed":
+        raise SystemExit("ERRO: quadra por camera exige device fixed")
+    if "venue_id" in cam and "venueId" in cam and cam["venue_id"] != cam["venueId"]:
+        raise SystemExit("ERRO: aliases de quadra por camera divergentes")
+    value = cam.get("venue_id", cam.get("venueId"))
+    try:
+        if not isinstance(value, str):
+            raise ValueError()
+        UUID(value)
+    except (ValueError, TypeError, AttributeError):
+        raise SystemExit("ERRO: quadra por camera deve ser UUID") from None
+    return value
+
+
 def build_cameras_section() -> list[dict]:
     cameras_json_raw = _str("GN_CAMERAS_JSON", "")
     rtsp_urls_csv    = _str("GN_RTSP_URLS", "")
@@ -307,7 +325,7 @@ def build_cameras_section() -> list[dict]:
                     credential_notes.append(
                         f"  câmera '{cam_id}': credencial RTSP detectada → "
                         f"rtspUrl='{rtsp_ref}'\n"
-                        f"    Adicione ao .env: {env_var}={rtsp_url}"
+                        f"    Defina {env_var} no .env por canal local seguro."
                     )
                 else:
                     rtsp_ref = rtsp_url
@@ -317,8 +335,9 @@ def build_cameras_section() -> list[dict]:
                 "enabled": enabled,
                 "sourceType": src_type,
             }
-            if "venue_id" in cam or "venueId" in cam:
-                entry["venueId"] = cam.get("venue_id", cam.get("venueId"))
+            venue = camera_venue(cam)
+            if venue is not None:
+                entry["venueId"] = venue
             if name is not None:
                 entry["name"] = name
             if rtsp_ref:
@@ -342,7 +361,7 @@ def build_cameras_section() -> list[dict]:
                 credential_notes.append(
                     f"  câmera '{cam_id}': credencial RTSP detectada → "
                     f"rtspUrl='{rtsp_ref}'\n"
-                    f"    Adicione ao .env: {env_var}={url}"
+                    f"    Defina {env_var} no .env por canal local seguro."
                 )
             else:
                 rtsp_ref = url
@@ -527,7 +546,7 @@ config: dict = {
             **({"layout": {**json.loads(_str("GN_WATERMARK_LAYOUT_JSON", "{}")), "clientEnabled": _bool("GN_CLIENT_WATERMARK_ENABLED", True)}} if _str("GN_WATERMARK_LAYOUT_JSON", "") else {}),
             "relativeWidth": max(0.01, _float("GN_WM_REL_WIDTH", 0.18)),
             "opacity":       max(0.0, min(1.0, _float("GN_WM_OPACITY", 0.8))),
-            "margin":        _int_range("GN_WM_MARGIN", 24, 0, 500),
+            "margin":        _int_range("GN_WM_MARGIN", 5, 0, 500),
         },
     },
     "operationWindow": {
@@ -549,6 +568,38 @@ config: dict = {
         "retainPresence":             _bool("GN_MQTT_RETAIN_PRESENCE", True),
     },
 }
+
+# Validate camera windows before persisting extracted credentials or JSON.
+for camera in config["cameras"]:
+    if camera["sourceType"] not in {"rtsp", "v4l2"}:
+        raise SystemExit("ERRO: fonte de camera deve ser rtsp ou v4l2")
+    if any(not 1 <= camera[key] <= 60 for key in ("preSegments", "postSegments")):
+        raise SystemExit("ERRO: segmentos por camera devem estar entre 1 e 60")
+if len({camera["id"] for camera in config["cameras"]}) != len(config["cameras"]):
+    raise SystemExit("ERRO: IDs de camera duplicados")
+
+# Buffer is local env-only: adding it to managed JSON changes remote hashes.
+# Validate before any file/backup write, while keeping the MQTT schema unchanged.
+buffer_raw = _str("GN_MAX_BUFFER_SECONDS", "").strip()
+if buffer_raw:
+    if not re.fullmatch(r"[0-9]+", buffer_raw) or int(buffer_raw) < 1:
+        raise SystemExit("ERRO: GN_MAX_BUFFER_SECONDS deve ser inteiro positivo")
+    capture = config["capture"]
+    windows = [(capture["preSegments"], capture["postSegments"])]
+    windows.extend((cam["preSegments"], cam["postSegments"])
+                   for cam in config["cameras"] if cam["enabled"])
+    required = max((pre + post + 2) * capture["segmentSeconds"] for pre, post in windows)
+    if int(buffer_raw) < required:
+        raise SystemExit(f"ERRO: GN_MAX_BUFFER_SECONDS deve ser >= {required}s")
+
+# A manually configured JSON override must be migrated explicitly, not erased.
+if Path(output_file).is_file():
+    try:
+        previous_capture = json.loads(Path(output_file).read_text(encoding="utf-8")).get("capture") or {}
+    except (ValueError, AttributeError):
+        previous_capture = {}
+    if isinstance(previous_capture, dict) and previous_capture.get("bufferSeconds") is not None and not buffer_raw:
+        raise SystemExit("ERRO: transfira capture.bufferSeconds para GN_MAX_BUFFER_SECONDS antes de regenerar")
 
 json_output = json.dumps(config, indent=2, ensure_ascii=False)
 

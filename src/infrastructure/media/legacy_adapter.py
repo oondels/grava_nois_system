@@ -35,7 +35,7 @@ class WatermarkPolicy:
 
     image_path: str
     secondary_image_path: str | None = None
-    margin: int = 24
+    margin: int = 5
     opacity: float = 0.8
     relative_width: float = 0.18
     secondary_relative_width: float | None = None

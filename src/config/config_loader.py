@@ -219,7 +219,7 @@ class WatermarkConfig:
     layout: Optional[dict] = None
     relative_width: float = 0.18
     opacity: float = 0.8
-    margin: int = 24
+    margin: int = 5
 
 
 @dataclass
@@ -371,6 +371,13 @@ def _env_int_nullable(name: str) -> Optional[int]:
         return None
 
 
+def _env_margin() -> int:
+    try:
+        return max(0, min(500, int(float(os.getenv("GN_WM_MARGIN", "5")))))
+    except (ValueError, OverflowError):
+        return 5
+
+
 def _env_float(name: str, default: float) -> float:
     v = os.getenv(name)
     if v is None:
@@ -509,7 +516,7 @@ def _build_from_env() -> OperationalConfig:
                 layout=_load_watermark_layout_env(),
                 relative_width=max(0.01, _env_float("GN_WM_REL_WIDTH", 0.18)),
                 opacity=max(0.0, min(1.0, _env_float("GN_WM_OPACITY", 0.8))),
-                margin=max(0, _env_int("GN_WM_MARGIN", 24)),
+                margin=_env_margin(),
             ),
         ),
         operation_window=OperationWindowConfig(

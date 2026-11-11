@@ -7,6 +7,10 @@
 
 ## Unreleased
 
+- `fix(config)`: conversor rejeita quadra inválida, aliases divergentes e vínculo rental antes da escrita; valida buffer local e impede perda de override manual no JSON sem ampliar o contrato MQTT. Instruções RTSP não expõem credenciais.
+- `fix(video)`: alinha margem legada padrão em 5 px entre conversor, loader e processamento; preserva valores explícitos, inclusive margem zero, layouts v2 e snapshots armazenados.
+- `test(config)`: contrato cruzado com host valida aplicação assinada e duas recriações consecutivas, preservando quadras, hash e buffer; cobre defaults, rejeições sem escrita e configurações fixed/rental com watermark v2.
+
 - `fix(config)`: permite cameras[].venueId na configuração remota fixed com UUID validado; mantém campos desconhecidos/sensíveis e vínculos rental rejeitados.
 - `fix(config)`: preserva a quadra por câmera no snapshot reportado, no arquivo operacional gerenciado, no conversor env_to_config e na leitura legada de GN_CAMERAS_JSON. Vínculo inválido nesse JSON não pode cair silenciosamente na câmera principal.
 - `test(config)`: reproduz a rejeição original e a perda do vínculo ao regenerar; cobre recepção assinada, pending_restart, aplicação no startup, snapshot, UUID inválido, campos proibidos, rental e preservação no fallback. Sem operação física ou alteração de API, schema_version, filas e retenção.

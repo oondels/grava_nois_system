@@ -89,3 +89,9 @@ Os testes usam MQTT falso, arquivos temporários e conversão local com ambiente
 
 
 Validação local da correção em 2026-11-06: os dois testes de aceitação remota/regeneração falharam antes da alteração, incluindo a mesma mensagem de rejeição reportada. Após a correção, 89 testes isolados passaram nos arquivos device_config_service, managed_camera_config, env_to_config_cli, configuration_snapshot, camera_config_startup, config_restart, camera_venue_delivery, worker_multi_camera e retry_upload. A validação cobre também UUID inválido, campos desconhecidos/sensíveis, rental, hash, expiração, aplicação pendente e preservação da origem. Nenhuma atualização de imagem ou operação em equipamento foi executada.
+
+O conversor instalado no host também precisa preservar `venue_id`/`venueId`.
+A primeira promoção pendente pode esconder uma cópia antiga do conversor; validar
+uma segunda recriação sem pendência. O teste cruzado com `grava_nois_config` cobre
+esse caso, sem executar Docker ou operar câmeras. Atualização de host/edge:
+[CONFIGURATION.md](CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).

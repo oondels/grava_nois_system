@@ -260,7 +260,7 @@ def add_image_watermark(
     watermark_path: str,
     output_path: str,
     secondary_watermark_path: Optional[str] = None,
-    margin: int = 24,
+    margin: int = 5,
     opacity: float = 0.8,
     rel_width: float = 0.18,
     secondary_rel_width: Optional[float] = None,
