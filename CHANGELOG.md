@@ -1,3 +1,8 @@
+## 2026-12-02 — Fundo independente das logos
+
+- Desenha fundo preto na caixa de cada logo em uma passagem FFmpeg, com alpha independente. Preserva snapshots, áudio e modos; anuncia logoBackgroundVersion:1 e mantém valores ausentes transparentes.
+- Testes locais isolados; sem implantação ou homologação física.
+
 ## 2026-12-02 — Sincronização de faixas por arena
 
 - Recebe faixa consolidada por câmera e logo da arena do catálogo, sem montagem local de patrocinadores.

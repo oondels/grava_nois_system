@@ -340,11 +340,15 @@ def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, run
         cmd.extend(["-threads", "1", "-i", path])
         opacity = options["logoOpacity"]
         if snapshot["version"] == 3 and slot != "sponsors":
-            from src.config.watermark_layout import image_rect
+            from src.config.watermark_layout import background_filter, image_rect
 
             placement = snapshot["placements"]["clientTop" if slot == "arena" else slot]
             x, y, bw, bh = image_rect(placement, info["width"], info["height"], width, height)
             opacity = placement["opacity"]
+            plate_filter = background_filter(placement, width, height)
+            if plate_filter:
+                filters.append(f"{previous}{plate_filter}[bg{i}]")
+                previous = f"[bg{i}]"
         else:
             x, y, bw, bh = boxes[slot]
         scale = min(bw / info["width"], bh / info["height"])

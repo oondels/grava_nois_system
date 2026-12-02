@@ -24,8 +24,11 @@ def validate_layout(layout):
     for items in [layout['default'], *layout['cameras'].values()]:
         require(isinstance(items, dict) and set(items) == set(SLOTS), 'invalid_watermark_placements')
         for slot, p in items.items():
-            require(isinstance(p, dict) and set(p) == {'enabled', 'x', 'y', 'width', 'height', 'opacity'}, 'invalid_watermark_placement')
+            required = {'enabled', 'x', 'y', 'width', 'height', 'opacity'}
+            require(isinstance(p, dict) and required <= set(p) <= required | {'backgroundOpacity'}, 'invalid_watermark_placement')
             require(isinstance(p['enabled'], bool), 'invalid_watermark_enabled')
+            background = p.get('backgroundOpacity', 0)
+            require(type(background) in (int, float) and math.isfinite(background) and 0 <= background <= 1, 'invalid_watermark_background_opacity')
             require(all(type(p[k]) in (int, float) and math.isfinite(p[k]) and 0 <= p[k] <= 1 for k in ('x', 'y', 'width', 'height', 'opacity')), 'invalid_watermark_number')
             require(p['width'] > 0 and p['height'] > 0 and p['x'] + p['width'] <= 1 + 1e-9 and p['y'] + p['height'] <= 1 + 1e-9, 'watermark_outside_frame')
             require(not p['enabled'] or assets[slot] is not None, 'watermark_asset_required')
@@ -38,13 +41,27 @@ def validate_layout(layout):
     return layout
 
 
-def image_rect(placement, image_width, image_height, width, height):
+def box_rect(placement, width, height):
     """Round inward to prevent adjacent boxes overlapping after pixel conversion."""
     x0, y0 = math.ceil(placement['x'] * width - 1e-9), math.ceil(placement['y'] * height - 1e-9)
     x1 = math.floor((placement['x'] + placement['width']) * width + 1e-9)
     y1 = math.floor((placement['y'] + placement['height']) * height + 1e-9)
-    scale = min((x1-x0)/image_width, (y1-y0)/image_height)
+    return x0, y0, x1-x0, y1-y0
+
+
+def image_rect(placement, image_width, image_height, width, height):
+    x0, y0, box_width, box_height = box_rect(placement, width, height)
+    scale = min(box_width/image_width, box_height/image_height)
     w, h = math.floor(image_width*scale + 1e-9), math.floor(image_height*scale + 1e-9)
     if min(w, h) < 1:
         raise ValueError('watermark_too_small_for_output')
-    return x0+(x1-x0-w)//2, y0+(y1-y0-h)//2, w, h
+    return x0+(box_width-w)//2, y0+(box_height-h)//2, w, h
+
+
+def background_filter(placement, width, height):
+    """Opaque black plate follows the box, independently of the contained PNG."""
+    opacity = placement.get('backgroundOpacity', 0)
+    if not opacity:
+        return None
+    x, y, w, h = box_rect(placement, width, height)
+    return f'drawbox=x={x}:y={y}:w={w}:h={h}:color=black@{opacity}:t=fill'

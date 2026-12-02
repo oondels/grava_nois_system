@@ -389,7 +389,7 @@ def add_image_watermark(
         )
 
     if watermark_layout is not None:
-        from src.config.watermark_layout import image_rect
+        from src.config.watermark_layout import background_filter, image_rect
         placements = watermark_layout['placements']
         filt_parts = [transform_filter] if transform_filter else []
         slots = [('institutional', 1)]
@@ -399,6 +399,11 @@ def add_image_watermark(
         for number, (slot, index) in enumerate(slots):
             p = placements[slot]
             x, y, width, height = image_rect(p, p['imageWidth'], p['imageHeight'], vw_final, vh_final)
+            plate_filter = background_filter(p, vw_final, vh_final)
+            if plate_filter:
+                background = f'[layout_bg_{number}]'
+                filt_parts.append(f'{previous}{plate_filter}{background}')
+                previous = background
             scaled = f'[layout_{number}]'
             output = '[v]' if number == len(slots)-1 else f'[layout_out_{number}]'
             filt_parts.append(f'[{index}:v]scale={width}:{height},format=rgba,colorchannelmixer=aa={p["opacity"]:.6f}{scaled}')

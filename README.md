@@ -1873,3 +1873,8 @@ env, sem novo campo MQTT. Margem legada ausente usa 5 px; valores explícitos 0/
 e layouts v2 são preservados. [Contrato e atualização](docs/specs/system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).
 
 Editor de clipe final: composição conjunta opt-in preserva layout por câmera e faixa da arena; exige API e device com finalClipEditorVersion:1. Upload de logos normaliza transparência/proporção sem cortar arte. Ver documentação de watermarks/branding/manutenção.
+
+Fundo das logos: no editor administrativo, ajuste a opacidade do fundo preto de cada
+caixa para cobrir marcas da câmera, mantendo a opacidade da logo independente.
+Padrão transparente; exige API/system atualizados e inventário `logoBackgroundVersion:1`.
+[Contrato e atualização](docs/specs/system/WATERMARK_LAYOUT.md#fundo-preto-independente-por-logo).
