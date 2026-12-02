@@ -122,7 +122,7 @@ Uso:
 
 Observação:
 
-- existe helper de thumbnail em `src/video/processor.py`, mas ele não participa do pipeline ativo do worker.
+- o worker normal usa `generate_thumbnail` sobre o MP4 final; modo leve novo não gera JPEG local. O diferido mantém seu gerador sobre o artefato final. Veja [VIDEO_BRANDING](VIDEO_BRANDING.md).
 
 ## Backend API
 

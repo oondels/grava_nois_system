@@ -115,9 +115,9 @@ Também devem excluir localmente conflitos de negócio não-retriáveis:
 
 ### Light mode
 
-- aplica watermark local com encode mais leve (`lmCrf` + `lmPreset`);
+- novos clipes copiam o highlight sem watermark, crop ou thumbnail local; políticas antigas mantêm seu encode congelado;
 - se `capture.rtsp.profile` não estiver explícito, infere perfil RTSP `compatible`;
-- `verticalFormat` continua sendo apenas crop/reframe 9:16;
+- novos clipes preservam enquadramento; `verticalFormat` permanece apenas em políticas antigas;
 - preserva upload e finalize.
 
 ### DEV mode

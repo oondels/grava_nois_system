@@ -1,4 +1,13 @@
+Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica sem restart, preservando snapshots. Requer API/conversores compatíveis. [Contrato e validação](docs/specs/system/VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # Grava Nóis System — Sistema de Captura de Vídeos
+
+Identidade visual dos novos replays: Grava Nóis no topo esquerdo, arena no topo
+direito e patrocinadores sobrepostos na parte inferior do quadro, mantendo as
+dimensões do vídeo e cobrindo aproximadamente 13,89% da altura da cena. Normal gera
+thumbnail local do vídeo final; leve copia sem marcas/JPEG.
+[Configuração, exemplos, compatibilidade e prévia](docs/specs/system/VIDEO_BRANDING.md).
+
 
 Configuração remota rejeitada com `cameras[].venueId não é permitido`: corrigida a lista de campos permitidos e a preservação da quadra em snapshots e regeneração. Atualização do edge compatível é necessária antes de reenviar a configuração; publicar apenas API/frontend não resolve. [Diagnóstico e recuperação](docs/specs/system/CAMERA_VENUE_ASSIGNMENTS.md#rejeição-de-camerasvenueid-na-configuração-remota).
 
@@ -13,7 +22,7 @@ Editor visual e contrato proporcional de logos por câmera: [Watermarks v2](docs
 
 Manutenção remota: [agente independente, diagnóstico e logos sem reinício](docs/specs/system/MAINTENANCE.md). Implementação concluída e validação funcional no dispositivo piloto confirmada em 2026-10-07: recuperação com captura parada, configuração com reinício, atualização remota de logos/layout por câmera e coleta de diagnósticos/logs. A implantação requer versões compatíveis, incluindo os scripts instalados em `/opt/.grn/bin`.
 
-> **Objetivo:** Capturar replays com pré/pós-buffer, gerar highlights, aplicar crop vertical opcional e marca d'água local, e fazer upload automático para backend via URL assinada. Otimizado para rodar em Raspberry Pi.
+> **Objetivo:** Capturar replays com pré/pós-buffer, gerar highlights, preservar o enquadramento e aplicar identidade visual local, e fazer upload automático para backend via URL assinada. Otimizado para rodar em Raspberry Pi.
 >
 > **Regra de operação:** O sistema respeita janela de horário comercial configurável no trigger local e, no pipeline legado, descarta clipes rejeitados pela API por restrição de horário. O pipeline diferido v3 preserva essas pendências em `BLOCKED`.
 >
@@ -101,7 +110,7 @@ Lookup principal para auditoria e navegação técnica: [`docs/specs/DESIGN_SPEC
        ↓
 [ ProcessingWorker (1 por câmera) ]
    ├─ Crop vertical opcional
-   ├─ Watermark local (HQ ou leve)
+   ├─ Composição e thumbnail (HQ); cópia sem marcas (leve)
    └─ Upload via API
        ↓
 [ Backend (URL assinada) ]
@@ -280,18 +289,18 @@ O vídeo é movido para `queue_raw/` junto com um arquivo JSON contendo metadado
 O `ProcessingWorker` varre a fila periodicamente:
 
 **Modo Normal:**
-1. Aplica a watermark Grava Nóis sempre e inclui a logo do cliente quando `GN_CLIENT_WATERMARK_ENABLED=1`, com encode de alta qualidade (`GN_HQ_CRF` + `GN_HQ_PRESET`)
-2. Se `VERTICAL_FORMAT=1`, recorta o clipe para `9:16` sem scale forçado
+1. Aplica a composição de arena no modo normal (`GN_HQ_CRF` + `GN_HQ_PRESET`); leve copia sem marcas
+2. Preserva o quadro completo; crop fica restrito a políticas antigas
 3. Salva o resultado em `highlights_wm/` e atualiza o sidecar com `meta_wm`, `wm_path` e `wm_encode`
 4. Registra metadados no backend → recebe `upload_url`
 5. Faz upload para URL assinada (S3/Supabase)
 6. Notifica backend sobre conclusão
 7. Remove os artefatos locais no sucesso
-8. Observação: existe helper de thumbnail no código, mas ele não faz parte do pipeline ativo do worker
+8. Normal gera thumbnail local do MP4 final; leve não gera JPEG local
 
 **Modo Leve (`GN_LIGHT_MODE=1`):**
-1. Mantém a mesma regra de branding do modo normal, mas com encode mais leve (`GN_LM_CRF` + `GN_LM_PRESET`)
-2. Se `VERTICAL_FORMAT=1`, recorta o clipe para `9:16` sem scale forçado
+1. Copia o highlight sem watermark, crop ou thumbnail local
+2. Preserva o quadro completo; crop fica restrito a políticas antigas
 3. Usa perfil de captura RTSP `compatible` por inferência quando `GN_RTSP_PROFILE` não estiver explícito
 4. Registra metadados no backend → recebe `upload_url`
 5. Faz upload do arquivo final
@@ -643,8 +652,8 @@ GN_TRIGGER_MAX_WORKERS=2        # Vazio=auto (número de câmeras); define paral
 GN_BUFFER_DIR=/dev/shm/grn_buffer  # Diretório de buffer (padrão: /dev/shm)
 GN_HQ_CRF=18                    # CRF do encode com watermark no modo normal
 GN_HQ_PRESET=medium             # Preset do encode com watermark no modo normal
-GN_LM_CRF=26                    # CRF do encode com watermark no modo leve
-GN_LM_PRESET=veryfast           # Preset do encode com watermark no modo leve
+GN_LM_CRF=26                    # Compatibilidade com políticas leves antigas
+GN_LM_PRESET=veryfast           # Compatibilidade com políticas leves antigas
 GN_CLIENT_WATERMARK_ENABLED=1   # 1=inclui ambas as logos do cliente; 0=somente Grava Nóis
 GN_WM_REL_WIDTH=0.19            # Aumenta/reduz a largura da logo; 0.18 = 18% da largura do vídeo
 GN_WM_OPACITY=0.8               # Opacidade da logo (0.0 a 1.0)
@@ -656,7 +665,7 @@ GN_CAMERA_INTEGRATION_OUTPUT_DIR=./artifacts/camera_watermark_test  # Pasta pers
 
 `GN_CLIENT_WATERMARK_ENABLED` é lida exclusivamente do `.env`, exige reinício do edge e afeta somente clipes ainda não processados. A ausência da variável equivale a `1`. Com `0`, ambas as logos do cliente são omitidas.
 
-Em vídeos horizontais e verticais, `files/client_logo_top_wm.png` fica no canto superior esquerdo e `files/client_logo_wm.png` no canto inferior esquerdo, com a margem configurada em `processing.watermark.margin` (`GN_WM_MARGIN` no legado). A largura relativa configurada é a base: a logo superior usa 70% dessa largura e a inferior usa 105%, mantendo a proporção. Com base de 20%, ocupam 14% e 21% da largura final do vídeo, respectivamente. Ambas usam a opacidade configurada. A marca Grava Nóis permanece centralizada no rodapé horizontal ou no topo vertical, dentro da safe zone. As versões `_wm.png` têm prioridade sobre os originais; a logo superior usa `client_logo_top.png` como alternativa e a inferior usa `client_logo.png`. No encode, cada logo do cliente ausente é omitida com aviso, sem impedir a geração e o envio do vídeo, mesmo com `GN_CLIENT_WATERMARK_ENABLED=1`. A imagem institucional continua obrigatória.
+Novos clipes usam a composição documentada em [VIDEO_BRANDING](docs/specs/system/VIDEO_BRANDING.md). Logos antigas de cliente não são tratadas como arena/patrocinadores por inferência; configure arquivos oficiais ou referências explícitas ao catálogo. O helper de crop/layout legado continua disponível para snapshots anteriores e testes de compatibilidade.
 
 #### Teste real sem Docker
 
@@ -1427,7 +1436,7 @@ Por que `by-id` é melhor que `/dev/ttyACM0`:
 
 ## 🪶 Modo Leve (Light Mode)
 
-**Recomendado para Raspberry Pi 3B ou inferior.**
+Reduz o trabalho de pós-processamento; validar captura e carga sustentada no hardware alvo.
 
 ### Ativação
 
@@ -1440,11 +1449,11 @@ python3 main.py
 
 | Recurso | Modo Normal | Modo Leve |
 |---------|-------------|-----------|
-| Marca d'água local | ✅ Sim | ✅ Sim |
-| Encode do watermark | `GN_HQ_CRF` + `GN_HQ_PRESET` | `GN_LM_CRF` + `GN_LM_PRESET` |
+| Marca d'água local | ✅ Sim | ❌ Não |
+| Encode do watermark | `GN_HQ_CRF` + `GN_HQ_PRESET` | Sem encode no worker |
 | Perfil RTSP inferido | `hq` | `compatible` |
-| Transformação vertical | ✅ Configurável | ✅ Configurável |
-| Helper de thumbnail no pipeline ativo | ❌ Não | ❌ Não |
+| Enquadramento da câmera (novos clipes) | Dimensões preservadas; rodapé sobreposto | Preservado |
+| Thumbnail local do arquivo final | ✅ Sim | ❌ Não |
 | Cálculo SHA-256 | enqueue + upload | upload |
 | Artefato local principal | `highlights_wm/` | `highlights_wm/` |
 

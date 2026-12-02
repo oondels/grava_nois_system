@@ -171,18 +171,39 @@ class DeferredRuntime:
         self._threads = []
         self._snapshot = {}
 
-    def policy(self, camera_id=None):
-        client_logo, top_logo = self.watermark_assets.resolve()
+    def policy(self, camera_id=None, venue_id=None, prepare_assets=True):
+        from src.video.branding import snapshot_branding
+        from src.config.settings import load_client_watermark_enabled
+
         cfg = get_effective_config()
         p = cfg.processing
-        primary = str(self.watermarks[0])
-        layout = None
-        if p.watermark.layout:
-            from src.services.watermark_catalog import snapshot_layout
-            layout, paths = snapshot_layout(p.watermark.layout, camera_id, self.watermarks[0].parent)
-            primary, client_logo, top_logo = (paths[k] for k in ('institutional', 'clientBottom', 'clientTop'))
+        primary, client_logo, top_logo = None, None, None
+        branding = None
+        branding_error = False
+        if not p.light_mode and prepare_assets:
+            try:
+                branding = snapshot_branding(
+                    self.watermarks[0],
+                    self.identity.get("client_id"),
+                    venue_id or self.identity.get("venue_id"),
+                    catalog=p.watermark.layout,
+                    remote=p.watermark.branding,
+                    camera_id=camera_id,
+                    client_enabled=load_client_watermark_enabled(),
+                )
+                primary, client_logo, top_logo = (
+                    branding["paths"][k] for k in ("institutional", "sponsors", "arena")
+                )
+            except (ValueError, TypeError):
+                # Preserve the clicked replay first; the media stage owns retries/failure.
+                logger.error(
+                    "Branding obrigatorio indisponivel; replay sera preservado com erro de midia"
+                )
+                branding_error = True
         return {
-            **({'watermark_layout': layout} if layout else {}),
+            "media_policy_version": 1,
+            "branding": branding,
+            "branding_error": branding_error,
             "crf": p.lm_crf if p.light_mode else p.hq_crf,
             "preset": p.lm_preset if p.light_mode else p.hq_preset,
             "vertical_format": p.vertical_format,
@@ -251,7 +272,7 @@ class DeferredRuntime:
             captured_at=captured_at,
             triggered_mono=triggered_mono,
             identity=self.identity,
-            policy=self.policy(cfg.camera_id),
+            policy=self.policy(cfg.camera_id, getattr(cfg, "venue_id", None)),
         )
 
     def start(self):
@@ -371,6 +392,8 @@ class DeferredRuntime:
                 if marker.exists() and self.jobs.get(job_id):
                     continue
                 meta = json.loads(meta_path.read_text())
+                if meta.get("capture_client_id") and meta["capture_client_id"] != self.identity.get("client_id"):
+                    raise ValueError("legacy_capture_identity_changed")
                 if meta.get("schema_version", 1) not in {1, 2}:
                     raise ValueError("unknown legacy format")
                 captured = meta.get("captured_at") or meta.get("created_at")
@@ -443,7 +466,24 @@ class DeferredRuntime:
                     state = ClipJobState.FAILED
                 if status == "upload_pending" and not processed:
                     raise ValueError("legacy artifact stage ambiguous")
-                policy = self.policy(self._legacy_camera_id(meta, source))
+                policy = self.policy(
+                    self._legacy_camera_id(meta, source), meta.get("capture_venue_id"),
+                    prepare_assets=not (processed or uploaded or finalized or meta.get("media_policy") or meta.get("watermark_snapshot")),
+                )
+                if meta.get("media_policy"):
+                    frozen = meta["media_policy"]
+                    policy.update(light_mode=frozen["light_mode"], crf=frozen["crf"], preset=frozen["preset"],
+                                  branding=frozen.get("branding"))
+                    for key, slot in (("watermark", "institutional"), ("client_watermark", "sponsors"), ("top_watermark", "arena")):
+                        policy[key] = (frozen.get("branding") or {}).get("paths", {}).get(slot)
+                elif meta.get("watermark_snapshot"):
+                    frozen = meta["watermark_snapshot"]
+                    policy.pop("media_policy_version", None)
+                    policy.pop("branding", None)
+                    policy["watermark_layout"] = frozen["layout"]
+                    policy["vertical_format"] = frozen.get("verticalFormat", policy["vertical_format"])
+                    for key, slot in (("watermark", "institutional"), ("client_watermark", "clientBottom"), ("top_watermark", "clientTop")):
+                        policy[key] = frozen["paths"].get(slot)
                 policy["schedule_required"] = get_effective_config().processing.deferred_enabled
                 job = ClipJob(
                     job_id,

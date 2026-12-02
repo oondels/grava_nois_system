@@ -3,6 +3,7 @@
 import math
 import os
 import signal
+import shutil
 import subprocess
 import time
 from contextlib import suppress
@@ -129,6 +130,21 @@ class DeferredMedia:
         source = self.jobs.artifact(job, job.source_location)
         expected = self.probe(source)["duration_sec"]
         job = replace(job, details={**job.details, "duration_sec": expected})
+        if policy.get("media_policy_version") == 1:
+            if policy.get("branding_error"):
+                raise ValueError("branding_admission_failed")
+            if policy["light_mode"]:
+                shutil.copyfile(source, temporary)
+            else:
+                from src.video.branding import compose
+                snapshot = {**policy["branding"], "paths": {
+                    "institutional": asset("watermark"),
+                    "arena": asset("top_watermark"),
+                    "sponsors": asset("client_watermark"),
+                }}
+                compose(source, temporary, snapshot, crf=policy["crf"], preset=policy["preset"],
+                        threads=1, runner=lambda cmd: self.run(cmd, job=job, lock_fd=lock_fd))
+            return self._promote(temporary, target, expected)
         add_image_watermark(
             str(source),
             asset("watermark"),
@@ -148,6 +164,9 @@ class DeferredMedia:
         return self._promote(temporary, target, expected)
 
     def thumbnail(self, job, lock_fd):
+        policy = job.details["policy"]
+        if policy.get("media_policy_version") == 1 and policy["light_mode"]:
+            return  # Coordinator still checkpoints completion; no JPEG or FFmpeg.
         source = self.jobs.artifact(job, job.artifact_location)
         target = source.with_name("thumbnail.jpg")
         temporary = source.with_name("thumbnail.partial.jpg")

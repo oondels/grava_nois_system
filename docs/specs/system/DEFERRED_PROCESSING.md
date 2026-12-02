@@ -1,5 +1,12 @@
 # Processamento diferido — etapa edge
 
+Políticas novas (`media_policy_version=1`) usam [VIDEO_BRANDING](VIDEO_BRANDING.md),
+com assets congelados e rodapé sobreposto dentro do quadro (branding v2).
+Snapshots branding v1 preservam a borda externa anterior. No modo leve, a etapa de mídia copia
+os bytes e a etapa de thumbnail marca conclusão sem gerar JPEG. Políticas anteriores
+mantêm seu comportamento; estados/locks/janelas/recibos não mudam.
+
+
 Ambiente Linux/Python 3.11+ (Dockerfile existente). Implementado no edge, desligado por padrão e restrito a `fixed`. Não liberar em produção antes de concluir os testes de contrato ponta a ponta e a validação no equipamento mais fraco. API/aplicativo já implementam os contratos diferidos nesta linha de trabalho. Rental conserva seu pipeline e suas regras de upload manual. Agendamento distribui o trabalho; não reduz necessariamente seu custo total nem garante prazo de conclusão.
 
 ## Ativação e configuração

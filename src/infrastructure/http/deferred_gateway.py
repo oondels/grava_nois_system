@@ -84,6 +84,7 @@ class DeferredVideoGateway:
                     "dev": job.details["policy"].get("dev_video", False),
                     "meta": {
                         **metadata,
+                        "size_bytes": artifact.stat().st_size,
                         "edge_job_id": job.job_id,
                         "config_version": job.details["policy"].get("config_version"),
                     },

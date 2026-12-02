@@ -1,3 +1,5 @@
+Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica sem restart, preservando snapshots. Requer API/conversores compatíveis. [Contrato e validação](system/VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # DESIGN_SPEC - Grava Nois System
 
 Alinhamento com o conversor do host, buffer local e margem legada de 5 px: [CONFIGURATION](system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).
@@ -42,7 +44,7 @@ Controle administrativo v2, assinaturas, idempotência, ACK e migração do runn
 
 `grava_nois_system` é o software edge de captura e upload do ecossistema Grava Nóis. Esta spec é a entrada principal para lookup por code agents e auditoria técnica.
 
-A watermark institucional permanece em todos os novos clipes processados. A logo secundária do cliente é controlada exclusivamente pelo `.env` com `GN_CLIENT_WATERMARK_ENABLED`, habilitada por padrão. No encode, imagens do cliente ausentes são omitidas com aviso, sem bloquear a geração do vídeo; a institucional continua obrigatória. Detalhes em [system/PIPELINE.md](system/PIPELINE.md).
+Novos clipes normais usam Grava Nóis no topo esquerdo, arena no topo direito e patrocinadores sobrepostos nos 13,89% inferiores do quadro, sem aumentar a resolução nem recortar/redimensionar a câmera. Modo leve não aplica marcas nem thumbnail local; normal gera JPEG do arquivo final. Filas anteriores preservam snapshots. Contrato e configuração por cliente/quadra: [VIDEO_BRANDING](system/VIDEO_BRANDING.md).
 
 O Pico possui modelos V1 legado e V2 operacional separados. O contrato de pinagem, gestos, LEDs e protocolo está em [`docs/PICO_MODELS.md`](../PICO_MODELS.md); regras e configuração ficam em `system/BUSINESS_RULES.md` e `system/CONFIGURATION.md`.
 

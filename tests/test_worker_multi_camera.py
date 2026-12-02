@@ -212,97 +212,43 @@ class WorkerMultiCameraTests(unittest.TestCase):
         meta = json.loads(sidecar_path.read_text())
         self.assertIn("cam03", meta["file_name"], "Sidecar file_name must include camera_id")
 
-    def test_hq_mode_calls_watermark_with_medium_preset(self, mock_api_cls, _ffprobe, _wm):
-        """Modo HQ (light_mode=False) deve aplicar watermark com preset medium."""
+    def test_hq_mode_composes_once_and_thumbnails_final(self, mock_api_cls, _ffprobe, _wm):
         mock_api_cls.return_value.is_configured.return_value = False
-
-        queue = self.base / "queue_raw" / "cam04"
-        failed = self.base / "failed_clips" / "cam04"
-        queue.mkdir(parents=True, exist_ok=True)
-        client_logo = self.base / "files" / "client_logo.png"
-        client_logo.parent.mkdir(parents=True, exist_ok=True)
-        client_logo.write_bytes(b"png")
-
-        _place_mp4(queue, "highlight_cam04_hq.mp4")
-        worker = _make_worker(
-            queue,
-            failed,
-            light_mode=False,
-            client_watermark_path=client_logo,
-        )
-
-        wm_calls: list[dict] = []
-
-        def _capture_wm(**kwargs):
-            wm_calls.append(kwargs)
-            Path(kwargs["output_path"]).write_bytes(b"wm")
-
-        with patch("src.workers.processing_worker.add_image_watermark", side_effect=_capture_wm):
-            with patch.dict(os.environ, {"DEV": "", "API_BASE_URL": "", "GN_HQ_PRESET": "medium"}):
-                worker._scan_once()
-
-        self.assertEqual(len(wm_calls), 1, "Worker deve aplicar watermark no modo HQ")
-        self.assertEqual(wm_calls[0]["preset"], "medium", "Modo HQ deve usar preset medium")
-        self.assertEqual(
-            wm_calls[0]["secondary_watermark_path"],
-            str(client_logo),
-            "Worker deve repassar a logo secundária do cliente",
-        )
-
-    def test_worker_omits_client_watermark_when_path_is_none(
-        self, mock_api_cls, _ffprobe, _wm
-    ):
-        """Logo principal permanece e a logo do cliente pode ser omitida."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
-        queue = self.base / "queue_raw" / "cam-client-wm-disabled"
-        failed = self.base / "failed_clips" / "cam-client-wm-disabled"
-        queue.mkdir(parents=True, exist_ok=True)
-        _place_mp4(queue, "highlight_client_wm_disabled.mp4")
-        worker = _make_worker(queue, failed, client_watermark_path=None)
-
-        wm_calls: list[dict] = []
-
-        def _capture_wm(**kwargs):
-            wm_calls.append(kwargs)
-            Path(kwargs["output_path"]).write_bytes(b"wm")
-
-        with (
-            patch(
-                "src.workers.processing_worker.add_image_watermark",
-                side_effect=_capture_wm,
-            ),
-            patch.dict(os.environ, {"DEV": "", "API_BASE_URL": ""}),
+        queue = self.base / "queue"
+        clip = _place_mp4(queue, "hq.mp4")
+        worker = _make_worker(queue, self.base / "failed", light_mode=False)
+        def encode(source, output, snapshot, **kwargs):
+            Path(output).write_bytes(b"final-composition")
+        def thumbnail(source, output):
+            self.assertEqual(Path(source).read_bytes(), b"final-composition")
+            Path(output).write_bytes(b"jpeg")
+        with patch("src.video.branding.snapshot_branding", return_value={"paths": {}}), patch(
+            "src.video.branding.compose", side_effect=encode
+        ) as compose, patch("src.workers.processing_worker.generate_thumbnail", side_effect=thumbnail) as thumb, patch.dict(
+            os.environ, {"DEV": "true", "GN_HQ_PRESET": "medium"}
         ):
             worker._scan_once()
+            worker._process_one(clip, clip.with_suffix(".json"))
+        self.assertEqual(compose.call_count, 1)
+        self.assertEqual(compose.call_args.kwargs["preset"], "medium")
+        self.assertEqual(thumb.call_count, 1)
+        _wm.assert_not_called()
+        sidecar = json.loads(clip.with_suffix(".json").read_text())
+        self.assertEqual(sidecar["final_size_bytes"], len(b"final-composition"))
 
-        self.assertEqual(len(wm_calls), 1)
-        self.assertEqual(wm_calls[0]["watermark_path"], "/dev/null")
-        self.assertIsNone(wm_calls[0]["secondary_watermark_path"])
-
-    def test_light_mode_calls_watermark_with_veryfast_preset(self, mock_api_cls, _ffprobe, _wm):
-        """Modo leve (light_mode=True) deve aplicar watermark com preset veryfast."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
-        queue = self.base / "queue_raw" / "cam05"
-        failed = self.base / "failed_clips" / "cam05"
-        queue.mkdir(parents=True, exist_ok=True)
-
-        _place_mp4(queue, "highlight_cam05_lm.mp4")
-        worker = _make_worker(queue, failed, light_mode=True)
-
-        wm_calls: list[dict] = []
-
-        def _capture_wm(**kwargs):
-            wm_calls.append(kwargs)
-            Path(kwargs["output_path"]).write_bytes(b"wm")
-
-        with patch("src.workers.processing_worker.add_image_watermark", side_effect=_capture_wm):
-            with patch.dict(os.environ, {"DEV": "", "API_BASE_URL": "", "GN_LM_PRESET": "veryfast"}):
-                worker._scan_once()
-
-        self.assertEqual(len(wm_calls), 1, "Worker deve aplicar watermark no modo leve")
-        self.assertEqual(wm_calls[0]["preset"], "veryfast", "Modo leve deve usar preset veryfast")
+    def test_light_mode_copies_without_watermark_or_thumbnail(self, mock_api_cls, _ffprobe, _wm):
+        queue = self.base / "queue"
+        clip = _place_mp4(queue, "light.mp4")
+        worker = _make_worker(queue, self.base / "failed", light_mode=True)
+        with patch("src.video.branding.compose") as compose, patch(
+            "src.workers.processing_worker.generate_thumbnail"
+        ) as thumb, patch("src.video.branding.snapshot_branding") as snapshot, patch.dict(os.environ, {"DEV": "true"}):
+            worker._scan_once()
+        compose.assert_not_called()
+        snapshot.assert_not_called()
+        thumb.assert_not_called()
+        _wm.assert_not_called()
+        self.assertEqual(clip.read_bytes(), (worker.out_wm_dir / clip.name).read_bytes())
 
 
 if __name__ == "__main__":

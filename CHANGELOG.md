@@ -1,4 +1,26 @@
+## 2026-12-02 — Sincronização de faixas por arena
+
+- Recebe faixa consolidada por câmera e logo da arena do catálogo, sem montagem local de patrocinadores.
+- Inventário periódico, capacidade, hash, revisão congelada e hot-reload; conversor preserva campo gerenciado.
+- Mantém modos, metadados, thumbnail e compatibilidade com snapshots anteriores.
+
 # Changelog
+
+## 2026-12-02 — Rodapé dentro do quadro conforme referência
+
+- Substitui a borda externa por faixa sobreposta, sem aumentar as dimensões dos vídeos novos. Padrão de 80/576 da altura: em 1024 × 576, ocupa as últimas 80 linhas.
+- Fundo de ponta a ponta, opaco por padrão (`footerOpacity=1`), sem padding padrão. A faixa cobre a cena inferior; logos superiores e modos normal/leve/DEV permanecem.
+- Novos snapshots branding v2; snapshots v1 e arquivos finais já gerados conservam sua composição para retries. Atualiza prévia e testes de pixels, dimensões e compatibilidade.
+
+
+## 2026-12-02 — Identidade visual por arena no replay
+
+- Novos clipes normais: Grava Nóis no topo esquerdo, arena no topo direito e arte consolidada de patrocinadores em borda adicionada abaixo do quadro, sem crop/redimensionamento da câmera.
+- Configuração local `GN_VIDEO_BRANDING_JSON` por cliente/quadra, PNGs limitados/verificados, catálogo imutável e snapshots por clipe. Assets opcionais inválidos são omitidos; institucional obrigatório segue erro/retry.
+- Modo leve novo copia o highlight sem watermark nem thumbnail local. Normal gera JPEG do MP4 final também no worker imediato; políticas anteriores mantêm compatibilidade.
+- Retries reutilizam o artefato final, verificam hash e preservam a pendência em nova falha. Metadados/tamanho/hash descrevem os bytes enviados; HMAC, PUT e finalize permanecem no fluxo existente.
+- Prévia sintética reproduzível e testes de geometria, isolamento, assets, mídia e recuperação. Sem deploy ou homologação física; AWS/API não alterados; ajuste de contain no frontend é entregue separadamente.
+
 
 ## Documentação operacional — 2026-11-05
 

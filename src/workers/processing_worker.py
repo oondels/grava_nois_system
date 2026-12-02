@@ -23,6 +23,7 @@ from src.video.processor import (
     _sha256_file,
     add_image_watermark,
     ffprobe_metadata,
+    generate_thumbnail,
 )
 
 
@@ -340,8 +341,15 @@ class ProcessingWorker:
         # carrega/atualiza sidecar
         meta = json.loads(meta_path.read_text())
         attempts = int(meta.get("attempts", 0))
+        active_client = os.getenv("GN_CLIENT_ID") or os.getenv("CLIENT_ID")
+        if (
+            meta.get("capture_client_id")
+            and active_client
+            and meta["capture_client_id"] != active_client
+        ):
+            raise ValueError("capture_client_identity_changed")
 
-        # Watermark é sempre aplicada — ambos os modos diferem apenas no CRF/preset.
+        # New jobs freeze their processing mode; retries preserve admitted policies.
         # Marca d'água aplicada no worker (assíncrono) para não aumentar latência do trigger.
         _proc_cfg = get_effective_config().processing
         vertical_format = _proc_cfg.vertical_format
@@ -353,11 +361,7 @@ class ProcessingWorker:
             encode_crf = _proc_cfg.hq_crf
             encode_preset = _proc_cfg.hq_preset
 
-        is_manual_pending = (
-            meta.get("offline_state") == "pending_manual_upload"
-            and isinstance(meta.get("meta_wm"), dict)
-            and mp4.parent != self.queue_dir
-        )
+        is_manual_pending = isinstance(meta.get("meta_wm"), dict) and mp4.parent != self.queue_dir
         out_mp4 = mp4 if is_manual_pending else self.out_wm_dir / mp4.name
         if is_manual_pending:
             logger.info("Reutilizando artefato processado para upload manual: %s", mp4.name)
@@ -372,45 +376,59 @@ class ProcessingWorker:
             meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2))
         else:
             tmp_out = self.out_wm_dir / f"{mp4.stem}.wm_tmp.mp4"
-            client_logo, top_logo = self.watermark_assets.resolve()
-            primary_logo = str(self.watermark_path)
-            snapshot = meta.get('watermark_snapshot')
-            if snapshot is None and _proc_cfg.watermark.layout:
-                from src.services.watermark_catalog import snapshot_layout
-                layout, paths = snapshot_layout(_proc_cfg.watermark.layout, self.camera_id, self.watermark_path.parent)
-                snapshot = {'layout': layout, 'paths': paths, 'configVersion': get_effective_config().config_version, 'verticalFormat': vertical_format}
-                meta['watermark_snapshot'] = snapshot
-                from src.infrastructure.filesystem.deferred_repository import atomic_json
-                atomic_json(meta_path, meta)
-            if snapshot:
-                vertical_format = snapshot.get('verticalFormat', vertical_format)
-                primary_logo = snapshot['paths']['institutional']
-                client_logo = snapshot['paths']['clientBottom']
-                top_logo = snapshot['paths']['clientTop']
+            policy = meta.get("media_policy")
+            legacy = meta.get("watermark_snapshot")
+            if policy is None and legacy is None:
+                from src.video.branding import snapshot_branding
+                from src.config.settings import load_client_watermark_enabled
 
-            add_image_watermark(
-                input_path=str(mp4),
-                watermark_path=primary_logo,
-                watermark_layout=snapshot["layout"] if snapshot else None,
-                top_watermark_path=(
-                    str(top_logo)
-                    if top_logo is not None
-                    else None
-                ),
-                output_path=str(tmp_out),
-                secondary_watermark_path=(
-                    str(client_logo)
-                    if client_logo is not None
-                    else None
-                ),
-                margin=self.wm_margin,
-                opacity=self.wm_opacity,
-                rel_width=self.wm_rel_width,
-                codec="libx264",
-                crf=encode_crf,
-                preset=encode_preset,
-                vertical_format=vertical_format,
-            )
+                policy = {
+                    "version": 1,
+                    "light_mode": self.light_mode,
+                    "crf": encode_crf,
+                    "preset": encode_preset,
+                }
+                if not self.light_mode:
+                    policy["branding"] = snapshot_branding(
+                        self.watermark_path,
+                        meta.get("capture_client_id")
+                        or os.getenv("GN_CLIENT_ID")
+                        or os.getenv("CLIENT_ID"),
+                        meta.get("capture_venue_id")
+                        or os.getenv("GN_VENUE_ID")
+                        or os.getenv("VENUE_ID"),
+                        catalog=_proc_cfg.watermark.layout,
+                        remote=_proc_cfg.watermark.branding,
+                        camera_id=meta.get("camera_id") or self.camera_id,
+                        client_enabled=load_client_watermark_enabled(),
+                    )
+                meta["media_policy"] = policy
+                from src.infrastructure.filesystem.deferred_repository import atomic_json
+
+                atomic_json(meta_path, meta)
+            if policy is not None:
+                if policy["light_mode"]:
+                    shutil.copyfile(mp4, tmp_out)
+                else:
+                    from src.video.branding import compose
+
+                    compose(
+                        mp4, tmp_out, policy["branding"], crf=policy["crf"], preset=policy["preset"]
+                    )
+                vertical_format = False  # Full camera frame; no new crop in branding v1.
+            else:
+                # Already admitted v2 jobs keep their frozen geometry and assets.
+                add_image_watermark(
+                    input_path=str(mp4),
+                    output_path=str(tmp_out),
+                    watermark_path=legacy["paths"]["institutional"],
+                    secondary_watermark_path=legacy["paths"]["clientBottom"],
+                    top_watermark_path=legacy["paths"]["clientTop"],
+                    watermark_layout=legacy["layout"],
+                    crf=encode_crf,
+                    preset=encode_preset,
+                    vertical_format=legacy.get("verticalFormat", vertical_format),
+                )
             tmp_out.replace(out_mp4)
 
             meta.update(
@@ -419,18 +437,37 @@ class ProcessingWorker:
                     "attempts": attempts,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                     "wm_path": str(out_mp4),
-                    "meta_wm": ffprobe_metadata(out_mp4),
                     "wm_encode": {
-                        "crf": encode_crf,
-                        "preset": encode_preset,
+                        "crf": policy["crf"] if policy else encode_crf,
+                        "preset": policy["preset"] if policy else encode_preset,
                         "vertical_format": vertical_format,
-                        "light_mode": self.light_mode,
+                        "light_mode": policy["light_mode"] if policy else self.light_mode,
+                        "passthrough": bool(policy and policy["light_mode"]),
                     },
                 }
             )
             meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2))
 
         upload_target = out_mp4
+        # Probe/hash the bytes that are actually uploaded, including DEV evidence.
+        final_meta = ffprobe_metadata(upload_target)
+        final_digest = _sha256_file(upload_target)
+        if meta.get("final_sha256") and meta["final_sha256"] != final_digest:
+            raise ValueError("processed_artifact_integrity")
+        meta.update(
+            meta_wm=final_meta, final_size_bytes=upload_target.stat().st_size, final_sha256=final_digest
+        )
+        local_light = meta.get("media_policy", {}).get("light_mode", self.light_mode)
+        thumbnail = upload_target.with_suffix(".jpg")
+        if not local_light and not thumbnail.exists():
+            temporary_thumb = thumbnail.with_suffix(".partial.jpg")
+            generate_thumbnail(upload_target, temporary_thumb)
+            temporary_thumb.replace(thumbnail)
+        if not local_light:
+            meta["thumbnail_path"] = str(thumbnail)
+        from src.infrastructure.filesystem.deferred_repository import atomic_json
+
+        atomic_json(meta_path, meta)
 
         # Faz verificação se esta em ambiente de desenvolvimento
         is_dev = os.getenv("DEV", "").strip().lower() in {"true", "1", "yes"}
@@ -456,9 +493,9 @@ class ProcessingWorker:
 
         if not is_dev and api_client.is_configured():
             try:  # Tenta fazer o registro com o servidor
-                size_upload = upload_target.stat().st_size
-                sha256_upload = _sha256_file(upload_target)
-                meta_up = ffprobe_metadata(upload_target)
+                size_upload = meta["final_size_bytes"]
+                sha256_upload = final_digest
+                meta_up = final_meta
 
                 # Verifica se já registramos os metadados antes (Retentativa)
                 already_uploaded = (
@@ -489,7 +526,7 @@ class ProcessingWorker:
                         **clip_origin(meta, api_client.venue_id),
                         "duration_sec": float(meta_up.get("duration_sec") or 0.0),
                         "captured_at": meta.get("created_at"),
-                        "meta": meta_up,
+                        "meta": {**meta_up, "size_bytes": size_upload},
                         "sha256": sha256_upload,
                         "dev": is_dev_video_mode,
                     }
@@ -634,6 +671,7 @@ class ProcessingWorker:
                     logger.warning(f"{log_reason} Arquivo será excluído: {mp4.name}")
                     try:
                         upload_target.unlink(missing_ok=True)
+                        thumbnail.unlink(missing_ok=True)
                     except Exception:
                         pass
                     if upload_target != mp4:
@@ -834,7 +872,7 @@ class ProcessingWorker:
         if uploaded_ok and finalized_ok:
             # remove artefatos da fila E o arquivo com watermark final
             logger.info(f"Limpando artefatos locais para o clipe {mp4.name}...")
-            for file_to_delete in [mp4, meta_path, upload_target]:
+            for file_to_delete in [mp4, meta_path, upload_target, thumbnail]:
                 try:
                     if file_to_delete and file_to_delete.exists():
                         file_to_delete.unlink()
@@ -899,6 +937,13 @@ class ProcessingWorker:
                 dst_vid = pend_dir / file_to_preserve.name
                 if file_to_preserve.resolve() != dst_vid.resolve():
                     shutil.move(str(file_to_preserve), str(dst_vid))
+                if thumbnail.exists():
+                    dst_thumbnail = dst_vid.with_suffix(".jpg")
+                    if thumbnail.resolve() != dst_thumbnail.resolve():
+                        shutil.move(str(thumbnail), str(dst_thumbnail))
+                    meta["thumbnail_path"] = str(dst_thumbnail)
+                meta["wm_path"] = str(dst_vid)
+                atomic_json(meta_path, meta)
             except Exception as e:
                 logger.warning(
                     f"Falha ao mover vídeo para pendências: {file_to_preserve} - {e}"
@@ -914,7 +959,7 @@ class ProcessingWorker:
                 )
             # Garante limpeza da fila para não reprocessar
             try:
-                if mp4.exists():
+                if mp4.exists() and mp4.resolve() != dst_vid.resolve() and dst_vid.exists():
                     mp4.unlink()
             except Exception:
                 pass

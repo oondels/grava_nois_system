@@ -92,8 +92,8 @@ class VerticalFormatTests(unittest.TestCase):
                 self.assertIn("x=(main_w-overlay_w)/2:y=" + ("57" if vertical else "main_h-overlay_h-24"), cmd)
 
 
-class WatermarkAlwaysPresentTests(unittest.TestCase):
-    """Watermark deve ser aplicada em ambos os modos (light e HQ)."""
+class WorkerBrandingCompatibilityTests(unittest.TestCase):
+    """Existing v2 snapshots survive the new branding rollout."""
 
     def setUp(self) -> None:
         reset_config_cache()
@@ -142,6 +142,9 @@ class WatermarkAlwaysPresentTests(unittest.TestCase):
             sidecar = mp4.with_suffix('.json')
             snapshot = {'placements': fixture()['default']}
             paths = {'institutional': 'original.png', 'clientBottom': 'bottom.png', 'clientTop': 'top.png'}
+            data = json.loads(sidecar.read_text())
+            data['watermark_snapshot'] = {'layout': snapshot, 'paths': paths, 'verticalFormat': False}
+            sidecar.write_text(json.dumps(data))
             with patch('src.workers.processing_worker.get_effective_config', return_value=config), patch('src.services.watermark_catalog.snapshot_layout', return_value=(snapshot, paths)) as prepare, patch('src.workers.processing_worker.add_image_watermark', side_effect=RuntimeError('encode interrupted')) as encode:
                 with self.assertRaisesRegex(RuntimeError, 'encode interrupted'):
                     worker._process_one(mp4, sidecar)
@@ -150,130 +153,27 @@ class WatermarkAlwaysPresentTests(unittest.TestCase):
                 config.processing.watermark.layout['default']['institutional']['opacity'] = .2
                 with self.assertRaisesRegex(RuntimeError, 'encode interrupted'):
                     worker._process_one(mp4, sidecar)
-                prepare.assert_called_once()
+                prepare.assert_not_called()
                 self.assertFalse(encode.call_args.kwargs['vertical_format'])
                 self.assertEqual(encode.call_args.kwargs['watermark_layout']['placements']['institutional']['opacity'], .6)
                 self.assertEqual(encode.call_args.kwargs['watermark_path'], 'original.png')
 
-    @patch("src.workers.processing_worker.GravaNoisAPIClient")
-    @patch("src.workers.processing_worker.ffprobe_metadata", return_value={"duration_sec": 10.0})
-    @patch("src.workers.processing_worker.add_image_watermark")
-    def test_hq_mode_applies_watermark(self, mock_wm, _ffprobe, mock_api_cls):
-        """Modo alta qualidade (light_mode=False) sempre aplica watermark."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
+    def test_interrupted_new_encode_reuses_frozen_policy_after_config_change(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            worker = self._make_worker(base, light_mode=False)
-            mp4 = self._place_mp4_with_sidecar(worker.queue_dir, "highlight_cam01_test.mp4")
-
-            with patch.dict(os.environ, {"DEV": "true"}):
-                worker._scan_once()
-
-        self.assertTrue(mock_wm.called, "Watermark deve ser aplicada em modo HQ")
-        self.assertEqual(mock_wm.call_args.kwargs["secondary_watermark_path"], str(base / "client.png"))
-        self.assertEqual(mock_wm.call_args.kwargs["top_watermark_path"], str(base / "top.png"))
-
-    @patch("src.workers.processing_worker.GravaNoisAPIClient")
-    @patch("src.workers.processing_worker.ffprobe_metadata", return_value={"duration_sec": 10.0})
-    @patch("src.workers.processing_worker.add_image_watermark")
-    def test_light_mode_applies_watermark(self, mock_wm, _ffprobe, mock_api_cls):
-        """Modo leve (light_mode=True) também sempre aplica watermark."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            worker = self._make_worker(base, light_mode=True)
-            mp4 = self._place_mp4_with_sidecar(worker.queue_dir, "highlight_cam01_test.mp4")
-
-            with patch.dict(os.environ, {"DEV": "true"}):
-                worker._scan_once()
-
-        self.assertTrue(mock_wm.called, "Watermark deve ser aplicada em modo leve")
-        self.assertEqual(mock_wm.call_args.kwargs["top_watermark_path"], str(base / "top.png"))
-
-
-class WatermarkQualityModeTests(unittest.TestCase):
-    """Verifica que CRF e preset corretos são usados por modo."""
-
-    def setUp(self) -> None:
-        reset_config_cache()
-
-    def tearDown(self) -> None:
-        reset_config_cache()
-
-    def _make_worker(self, base: Path, light_mode: bool) -> ProcessingWorker:
-        return ProcessingWorker(
-            queue_dir=base / "queue_raw",
-            out_wm_dir=base / "highlights_wm",
-            failed_dir_highlight=base / "failed_clips",
-            watermark_path=Path("/dev/null"),
-            scan_interval=0,
-            light_mode=light_mode,
-            retry_failed=False,
-        )
-
-    def _place_mp4_with_sidecar(self, queue: Path, name: str) -> Path:
-        queue.mkdir(parents=True, exist_ok=True)
-        mp4 = queue / name
-        mp4.write_bytes(b"\x00" * 64)
-        meta = {
-            "type": "highlight_raw",
-            "file_name": name,
-            "size_bytes": 64,
-            "sha256": None,
-            "status": "queued",
-            "attempts": 0,
-            "meta": {"width": 1920, "height": 1080, "fps": 30.0, "duration_sec": 10.0},
-        }
-        (queue / f"{mp4.stem}.json").write_text(json.dumps(meta))
-        return mp4
-
-    @patch("src.workers.processing_worker.GravaNoisAPIClient")
-    @patch("src.workers.processing_worker.ffprobe_metadata", return_value={"duration_sec": 10.0})
-    @patch("src.workers.processing_worker.add_image_watermark")
-    def test_hq_mode_uses_hq_crf_and_preset(self, mock_wm, _ffprobe, mock_api_cls):
-        """Modo HQ passa hq_crf e hq_preset para add_image_watermark."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            worker = self._make_worker(base, light_mode=False)
-            mp4 = self._place_mp4_with_sidecar(worker.queue_dir, "highlight_cam01_hq.mp4")
-
-            with patch.dict(
-                os.environ,
-                {"DEV": "true", "GN_HQ_CRF": "18", "GN_HQ_PRESET": "medium"},
-            ):
-                worker._scan_once()
-
-        self.assertTrue(mock_wm.called)
-        _, kwargs = mock_wm.call_args
-        self.assertEqual(kwargs.get("crf"), 18)
-        self.assertEqual(kwargs.get("preset"), "medium")
-
-    @patch("src.workers.processing_worker.GravaNoisAPIClient")
-    @patch("src.workers.processing_worker.ffprobe_metadata", return_value={"duration_sec": 10.0})
-    @patch("src.workers.processing_worker.add_image_watermark")
-    def test_light_mode_uses_lm_crf_and_preset(self, mock_wm, _ffprobe, mock_api_cls):
-        """Modo leve passa lm_crf e lm_preset para add_image_watermark."""
-        mock_api_cls.return_value.is_configured.return_value = False
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            worker = self._make_worker(base, light_mode=True)
-            mp4 = self._place_mp4_with_sidecar(worker.queue_dir, "highlight_cam01_lm.mp4")
-
-            with patch.dict(
-                os.environ,
-                {"DEV": "true", "GN_LM_CRF": "26", "GN_LM_PRESET": "veryfast"},
-            ):
-                worker._scan_once()
-
-        self.assertTrue(mock_wm.called)
-        _, kwargs = mock_wm.call_args
-        self.assertEqual(kwargs.get("crf"), 26)
-        self.assertEqual(kwargs.get("preset"), "veryfast")
+            worker = self._make_worker(Path(tmp), light_mode=False)
+            clip = self._place_mp4_with_sidecar(worker.queue_dir, "new.mp4")
+            sidecar = clip.with_suffix(".json")
+            with patch("src.video.branding.snapshot_branding", return_value={"version": 1}) as freeze, patch(
+                "src.video.branding.compose", side_effect=RuntimeError("interrupted")
+            ) as encode:
+                with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                    worker._process_one(clip, sidecar)
+                worker.light_mode = True
+                with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                    worker._process_one(clip, sidecar)
+                freeze.assert_called_once()
+                self.assertEqual(encode.call_count, 2)
+                self.assertFalse(json.loads(sidecar.read_text())["media_policy"]["light_mode"])
 
 
 if __name__ == "__main__":

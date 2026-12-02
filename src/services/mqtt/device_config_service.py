@@ -97,7 +97,7 @@ _ALLOWED_KEYS_BY_PATH: dict[tuple[str, ...], set[str]] = {
         "watermark",
     },
     ("processing", "additionalWindows", "*"): {"weekdays", "start", "end"},
-    ("processing", "watermark"): {"relativeWidth", "opacity", "margin", "layout"},
+    ("processing", "watermark"): {"relativeWidth", "opacity", "margin", "layout", "branding"},
     ("operationWindow",): {"timeZone", "start", "end"},
     ("mqtt",): {
         "enabled",
@@ -205,6 +205,7 @@ class DeviceConfigService:
         self._apply_lock = threading.RLock()
         self._restart_stop = threading.Event()
         self._restart_thread = None
+        self._inventory_thread = None
 
     def start(self) -> bool:
         self._prune_env_backups()
@@ -222,7 +223,30 @@ class DeviceConfigService:
             self._restart_stop.clear()
             self._restart_thread = threading.Thread(target=self._monitor_restart, daemon=True, name='config-restart')
             self._restart_thread.start()
+        if self._inventory_thread is None:
+            self._inventory_thread = threading.Thread(target=self._monitor_inventory, daemon=True, name='branding-inventory')
+            self._inventory_thread.start()
         return started
+
+    def _monitor_inventory(self):
+        # Outside capture/MQTT callbacks; observations allow server-side variants
+        # to follow resolution changes. DEV never invokes the remote catalog here.
+        while not self._restart_stop.wait(30):
+            if os.getenv('DEV', '').lower() not in {'1', 'true', 'yes'} and self.mqtt_client.is_connected:
+                try:
+                    self._sync_inventory()
+                except Exception:
+                    mqtt_logger.warning('Watermark inventory sync unavailable')
+                if self._restart_stop.wait(270):
+                    break
+
+    def _sync_inventory(self):
+        from src.services.watermark_catalog import sync_inventory
+        from src.config.settings import load_capture_configs
+        root = Path(__file__).resolve().parents[3]
+        cameras = load_capture_configs(root, get_effective_config().capture.segment_seconds)
+        sync_inventory(self._load_current_config(), root / 'files',
+                       {c.camera_id: c.buffer_dir for c in cameras})
 
     def stop(self) -> None:
         self._restart_stop.set()
@@ -426,6 +450,15 @@ class DeviceConfigService:
         if restart_after_apply and not requires_restart:
             raise RemoteConfigError("restart_after_apply sem configuração pendente de restart")
 
+        branding = desired_processing.get('watermark', {}).get('branding')
+        if current_processing.get('watermark', {}).get('branding') and not branding:
+            raise RemoteConfigError('sponsor_branding_missing_from_desired')
+        if branding:
+            from src.config.sponsor_banner import prepare_branding
+            client_id = self.client_id
+            if branding['clientId'] != client_id:
+                raise RemoteConfigError('sponsor_client_mismatch')
+            prepare_branding(branding, Path(__file__).resolve().parents[3] / 'files')
         layout = desired_processing.get('watermark', {}).get('layout')
         if current_processing.get('watermark', {}).get('layout') and not layout:
             raise RemoteConfigError('watermark_layout_missing_from_desired')
@@ -603,12 +636,8 @@ class DeviceConfigService:
         )
         published = self.publish_state_snapshot(request_id=request_id)
         try:
-            from src.services.watermark_catalog import sync_inventory
-            from src.config.settings import load_capture_configs
-            root = Path(__file__).resolve().parents[3]
-            cameras = load_capture_configs(root, get_effective_config().capture.segment_seconds)
-            sync_inventory(self._load_current_config(), Path(__file__).resolve().parents[3] / 'files',
-                           {c.camera_id: c.buffer_dir for c in cameras})
+            if os.getenv('DEV', '').lower() not in {'1', 'true', 'yes'}:
+                self._sync_inventory()
         except Exception:
             mqtt_logger.warning('Watermark inventory sync unavailable')
         return published
@@ -1181,6 +1210,7 @@ def _build_state_snapshot_config(config_path: Path | None = None) -> dict[str, A
             "lmCrf": config.processing.lm_crf,
             "lmPreset": config.processing.lm_preset,
             "watermark": {
+                **({"branding": config.processing.watermark.branding} if config.processing.watermark.branding is not None else {}),
                 **({"layout": config.processing.watermark.layout} if config.processing.watermark.layout is not None else {}),
                 "relativeWidth": config.processing.watermark.relative_width,
                 "opacity": config.processing.watermark.opacity,
@@ -1237,6 +1267,10 @@ def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
 
 
 def _verify_staged_watermarks(config):
+    branding = config.get('processing', {}).get('watermark', {}).get('branding')
+    if branding:
+        from src.config.sponsor_banner import prepare_branding
+        prepare_branding(branding, Path(__file__).resolve().parents[3] / 'files', download=False)
     layout = config.get('processing', {}).get('watermark', {}).get('layout')
     if layout:
         from src.services.watermark_catalog import verify_local_assets
