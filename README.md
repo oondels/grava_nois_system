@@ -1874,7 +1874,8 @@ e layouts v2 são preservados. [Contrato e atualização](docs/specs/system/CONF
 
 Editor de clipe final: composição conjunta opt-in preserva layout por câmera e faixa da arena; exige API e device com finalClipEditorVersion:1. Upload de logos normaliza transparência/proporção sem cortar arte. Ver documentação de watermarks/branding/manutenção.
 
-Fundo das logos: no editor administrativo, ajuste a opacidade do fundo preto de cada
+Fundo das logos: no editor administrativo, escolha preto ou branco e ajuste a opacidade do fundo de cada
 caixa para cobrir marcas da câmera, mantendo a opacidade da logo independente.
-Padrão transparente; exige API/system atualizados e inventário `logoBackgroundVersion:1`.
+Padrão preto transparente; exige `logoBackgroundVersion:1` para opacidade e
+`logoBackgroundColorVersion:1` para escolher a cor. Atualizar API → system → frontend.
 [Contrato e atualização](docs/specs/system/WATERMARK_LAYOUT.md#fundo-preto-independente-por-logo).

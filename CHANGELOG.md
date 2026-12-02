@@ -1,3 +1,8 @@
+## 2026-12-02 — Escolha de cor do fundo das logos
+
+- Renderiza preto/branco conforme backgroundColor de cada placement, com preto como padrão ausente. Anuncia capacidade adicional, preserva snapshots e usa a mesma passagem FFmpeg.
+- Contratos e testes atualizados; sem migration, implantação ou homologação física.
+
 ## 2026-12-02 — Fundo independente das logos
 
 - Desenha fundo preto na caixa de cada logo em uma passagem FFmpeg, com alpha independente. Preserva snapshots, áudio e modos; anuncia logoBackgroundVersion:1 e mantém valores ausentes transparentes.
