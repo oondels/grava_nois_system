@@ -161,4 +161,4 @@ def sync_inventory(config, directory, camera_directories):
                     frames[camera_id] = {'width': w, 'height': h}; break
             except Exception:
                 continue
-    post('runtime', {'brandingVersion': 1, 'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames})
+    post('runtime', {'finalClipEditorVersion': 1, 'brandingVersion': 1, 'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames})

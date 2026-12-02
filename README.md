@@ -1871,3 +1871,5 @@ Atualize também o conversor instalado pelo `grava_nois_config` para preservar q
 por câmera em recriações sucessivas. `GN_MAX_BUFFER_SECONDS` permanece local via
 env, sem novo campo MQTT. Margem legada ausente usa 5 px; valores explícitos 0/24
 e layouts v2 são preservados. [Contrato e atualização](docs/specs/system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).
+
+Editor de clipe final: composição conjunta opt-in preserva layout por câmera e faixa da arena; exige API e device com finalClipEditorVersion:1. Upload de logos normaliza transparência/proporção sem cortar arte. Ver documentação de watermarks/branding/manutenção.

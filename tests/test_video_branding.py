@@ -104,6 +104,105 @@ class BrandingMediaTests(unittest.TestCase):
         reset_config_cache()
         self.addCleanup(reset_config_cache)
 
+    def test_unified_layout_keeps_three_slots_and_footer_vertical(self):
+        from uuid import uuid4
+
+        from src.video.branding import freeze_asset
+
+        assets = {}
+        for slot, path in (
+            ("institutional", self.logo),
+            ("clientBottom", self.logo),
+            ("clientTop", self.arena),
+        ):
+            _, info = freeze_asset(path, self.root)
+            assets[slot] = {"id": str(uuid4()), **info}
+        placements = {
+            slot: {
+                "enabled": True,
+                "x": i * 0.3,
+                "y": 0.2,
+                "width": 0.2,
+                "height": 0.2,
+                "opacity": 0.7,
+            }
+            for i, slot in enumerate(assets)
+        }
+        layout = {
+            "version": 2,
+            "clientEnabled": True,
+            "assets": assets,
+            "default": placements,
+            "cameras": {},
+        }
+        _, banner = freeze_asset(self.sponsors, self.root)
+        remote = {
+            "version": 1,
+            "clientId": str(uuid4()),
+            "revision": 1,
+            "footerHeight": 0.15,
+            "cameras": {"camera": {"id": str(uuid4()), **banner}},
+        }
+        snap = snapshot_branding(
+            self.logo,
+            remote["clientId"],
+            "venue",
+            catalog=layout,
+            remote=remote,
+            camera_id="camera",
+            composition_mode="layout_with_footer_v1",
+            vertical=True,
+        )
+        self.assertEqual(snap["version"], 3)
+        self.assertEqual(len([p for p in snap["paths"].values() if p]), 4)
+        target = self.root / "unified.mp4"
+        compose(self.source(), target, snap, preset="ultrafast")
+        from src.video.processor import ffprobe_metadata
+
+        meta = ffprobe_metadata(target)
+        self.assertEqual((meta["width"], meta["height"]), (100, 180))
+        frame = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(target),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-",
+            ],
+            check=True,
+            capture_output=True,
+        ).stdout
+
+        def pixel(x, y):
+            offset = (y * 100 + x) * 3
+            return tuple(frame[offset : offset + 3])
+
+        red = pixel(10, 54)
+        self.assertGreater(red[0], red[1] + 40)
+        blue = pixel(50, 166)
+        self.assertGreater(blue[2], blue[0] + 80)
+        background = pixel(50, 110)
+        self.assertLess(max(background) - min(background), 10)
+
+        placements["clientBottom"]["y"] = 0.75
+        with self.assertRaisesRegex(ValueError, "footer_overlap"):
+            snapshot_branding(
+                self.logo,
+                remote["clientId"],
+                "venue",
+                catalog=layout,
+                remote=remote,
+                camera_id="camera",
+                composition_mode="layout_with_footer_v1",
+            )
+
     def snapshot(self, **options):
         with patch.dict(os.environ, config(arena="arena.png", sponsors="sponsors.png", **options)):
             return snapshot_branding(self.logo, "client", "venue")
@@ -387,6 +486,64 @@ class BrandingMediaTests(unittest.TestCase):
             ready = replace(job, artifact_location="artifacts/final.mp4")
             media.thumbnail(ready, lock)
         self.assertEqual(metadata["width"], 320)
+        self.assertEqual(metadata["height"], 180)
+        thumb = repo.artifact(ready, "artifacts/thumbnail.jpg")
+        self.assertEqual(ffprobe_metadata(thumb)["height"], metadata["height"])
+
+    def test_deferred_unified_uses_four_job_assets_and_final_thumbnail(self):
+        source = self.source()
+        snapshot = self.snapshot()
+        snapshot["version"] = 3
+        snapshot["vertical"] = True
+        snapshot["paths"]["clientBottom"] = snapshot["paths"]["institutional"]
+        snapshot["assets"]["clientBottom"] = snapshot["assets"]["institutional"]
+        snapshot["placements"] = {
+            slot: {
+                "x": i * 0.3,
+                "y": 0.1,
+                "width": 0.2,
+                "height": 0.2,
+                "opacity": 1,
+                "enabled": True,
+            }
+            for i, slot in enumerate(("institutional", "clientBottom", "clientTop"))
+        }
+        repo = DeferredJobRepository(self.root / "normal-jobs")
+        policy = {
+            "media_policy_version": 1,
+            "light_mode": False,
+            "branding": snapshot,
+            "crf": 18,
+            "preset": "ultrafast",
+            "vertical_format": True,
+        }
+        job = ClipJob(
+            "normal",
+            CameraId("cam"),
+            "artifacts/source.mp4",
+            datetime.now(UTC),
+            schema_version=3,
+            details={"policy": policy},
+        )
+        local = repo.artifact(job, job.source_location)
+        local.parent.mkdir(parents=True)
+        shutil.copyfile(source, local)
+        for key, slot in (
+            ("watermark", "institutional"),
+            ("client_watermark", "sponsors"),
+            ("top_watermark", "arena"),
+            ("bottom_watermark", "clientBottom"),
+        ):
+            policy[key] = f"assets/{key}.png"
+            target = repo.artifact(job, policy[key])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(snapshot["paths"][slot], target)
+        media = DeferredMedia(repo, Mock())
+        with exclusive_file(self.root / "media.lock") as lock:
+            metadata = media.watermark(job, lock)
+            ready = replace(job, artifact_location="artifacts/final.mp4")
+            media.thumbnail(ready, lock)
+        self.assertEqual(metadata["width"], 100)
         self.assertEqual(metadata["height"], 180)
         thumb = repo.artifact(ready, "artifacts/thumbnail.jpg")
         self.assertEqual(ffprobe_metadata(thumb)["height"], metadata["height"])

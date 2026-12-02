@@ -97,3 +97,5 @@ As specs são lookup e compressão de contexto. A fonte de verdade final continu
 Quando houver divergência, a spec deve ser atualizada para refletir o comportamento real do edge.
 
 Novas capturas fixed exigem vínculo câmera–quadra, inclusive na quadra principal; cadastrar antes de iniciar a captura. Câmeras em quadras distintas do mesmo cliente: [contrato e rollout](system/CAMERA_VENUE_ASSIGNMENTS.md).
+
+Editor final compartilhado: modo opt-in layout_with_footer_v1 combina caixas v2 com faixa; snapshots anteriores preservados. Consulte specs de watermark/branding para implantação e limites de upload.

@@ -150,7 +150,7 @@ class DeferredJobRepository:
                 raise ValueError("invalid segment record")
             self.artifact(job, segment["path"])
         if payload.get("policy", {}).get("assets_saved"):
-            for key in ("watermark", "client_watermark", "top_watermark"):
+            for key in ("watermark", "client_watermark", "top_watermark", "bottom_watermark"):
                 if payload["policy"].get(key):
                     self.artifact(job, payload["policy"][key])
         return job

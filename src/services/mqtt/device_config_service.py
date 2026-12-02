@@ -97,7 +97,9 @@ _ALLOWED_KEYS_BY_PATH: dict[tuple[str, ...], set[str]] = {
         "watermark",
     },
     ("processing", "additionalWindows", "*"): {"weekdays", "start", "end"},
-    ("processing", "watermark"): {"relativeWidth", "opacity", "margin", "layout", "branding"},
+    ("processing", "watermark"): {
+        "relativeWidth", "opacity", "margin", "layout", "branding", "compositionMode"
+    },
     ("operationWindow",): {"timeZone", "start", "end"},
     ("mqtt",): {
         "enabled",
@@ -1210,6 +1212,10 @@ def _build_state_snapshot_config(config_path: Path | None = None) -> dict[str, A
             "lmCrf": config.processing.lm_crf,
             "lmPreset": config.processing.lm_preset,
             "watermark": {
+                **(
+                    {"compositionMode": config.processing.watermark.composition_mode}
+                    if config.processing.watermark.composition_mode else {}
+                ),
                 **({"branding": config.processing.watermark.branding} if config.processing.watermark.branding is not None else {}),
                 **({"layout": config.processing.watermark.layout} if config.processing.watermark.layout is not None else {}),
                 "relativeWidth": config.processing.watermark.relative_width,

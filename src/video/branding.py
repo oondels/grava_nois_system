@@ -106,8 +106,80 @@ def freeze_asset(path, directory):
 
 
 def snapshot_branding(
-    primary, client_id, venue_id, catalog=None, client_enabled=True, remote=None, camera_id=None
+    primary,
+    client_id,
+    venue_id,
+    catalog=None,
+    client_enabled=True,
+    remote=None,
+    camera_id=None,
+    composition_mode=None,
+    vertical=False,
 ):
+    if composition_mode == "layout_with_footer_v1":
+        import copy
+
+        from src.config.video_branding import DEFAULTS
+        from src.config.watermark_layout import validate_layout
+
+        validate_layout(catalog)
+        items = copy.deepcopy(catalog["cameras"].get(camera_id, catalog["default"]))
+        from src.config.sponsor_banner import validate_branding
+
+        if remote is not None:
+            validate_branding(remote)
+        tenant_ok = not remote or (remote["clientId"] == client_id and bool(venue_id))
+
+        def freeze_reference(ref, required=False):
+            try:
+                root = Path(primary).parent
+                if (root / "client-versions").is_symlink():
+                    raise ValueError("branding_symlink")
+                path, info = freeze_asset(root / "client-versions" / (ref["sha256"] + ".png"), root)
+                if any(info[k] != ref[k] for k in ("sha256", "width", "height")):
+                    raise ValueError("branding_remote_asset_changed")
+                return path, info
+            except (OSError, ValueError, subprocess.SubprocessError):
+                if required:
+                    raise ValueError("branding_institutional_unavailable") from None
+                logger.warning("Branding: asset opcional ausente/invalido; omitido neste clipe")
+                return None, None
+
+        paths, assets = {}, {}
+        for slot in ("institutional", "clientBottom", "clientTop"):
+            key = "arena" if slot == "clientTop" else slot
+            ref = catalog["assets"][slot]
+            enabled = items[slot]["enabled"] and (
+                slot == "institutional"
+                or (client_enabled and catalog["clientEnabled"] and tenant_ok)
+            )
+            paths[key], assets[key] = (
+                freeze_reference(ref, slot == "institutional") if ref and enabled else (None, None)
+            )
+        banner = (
+            remote
+            and remote["clientId"] == client_id
+            and venue_id
+            and remote["cameras"].get(camera_id)
+        )
+        paths["sponsors"], assets["sponsors"] = (
+            freeze_reference(banner)
+            if banner and client_enabled and catalog["clientEnabled"]
+            else (None, None)
+        )
+        h = remote["footerHeight"] if remote else DEFAULTS["footerHeight"]
+        for item in items.values():
+            if banner and item["enabled"] and item["y"] + item["height"] > 1 - h + 1e-9:
+                raise ValueError("final_clip_footer_overlap")
+        return {
+            "version": 3,
+            "paths": paths,
+            "assets": assets,
+            "placements": items,
+            "vertical": vertical,
+            "options": {**DEFAULTS, "footerHeight": h, "footerOpacity": 0},
+            "remote_revision": remote["revision"] if remote else None,
+        }
     selected = select_branding(client_id, venue_id) if remote is None else {}
     if remote is not None:
         from src.config.sponsor_banner import validate_branding
@@ -219,12 +291,16 @@ def geometry(width, height, options, sponsors, *, overlay=True):
 def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, runner=None):
     from src.video.processor import ffprobe_metadata
 
-    if snapshot.get("version") not in (1, 2):
+    if snapshot.get("version") not in (1, 2, 3):
         raise ValueError("branding_unsupported_snapshot")
     meta = ffprobe_metadata(Path(source))
     options = validate_options(snapshot["options"])
     selected = []
-    for slot in ("institutional", "arena", "sponsors"):
+    for slot in (
+        ("institutional", "arena", "clientBottom", "sponsors")
+        if snapshot["version"] == 3
+        else ("institutional", "arena", "sponsors")
+    ):
         path = snapshot["paths"].get(slot)
         if not path:
             if slot == "institutional":
@@ -240,6 +316,11 @@ def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, run
                 raise ValueError("branding_institutional_unavailable") from None
             logger.warning("Branding: asset opcional %s indisponivel; omitido", slot)
     width, height = int(meta["width"]), int(meta["height"])
+    prefix = ""
+    if snapshot["version"] == 3 and snapshot.get("vertical"):
+        width = max(2, int(min(width, height * 9 / 16)) // 2 * 2)
+        height = height // 2 * 2
+        prefix = f"crop={width}:{height}:(iw-ow)/2:0,"
     overlay = snapshot["version"] >= 2
     boxes = geometry(
         width, height, options, any(s[0] == "sponsors" for s in selected), overlay=overlay
@@ -252,24 +333,32 @@ def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, run
             f",drawbox=x=0:y={boxes['footer_y']}:w=iw:h={boxes['footer']}:"
             f"color={color}@{footer_opacity}:t=fill"
         )
-    filters = [f"[0:v]{padding}[base]"]
+    filters = [f"[0:v]{prefix}{padding}[base]"]
     previous = "[base]"
     cmd = ["ffmpeg", "-nostdin", "-y", "-threads", str(threads), "-i", str(source)]
     for i, (slot, path, info) in enumerate(selected, 1):
         cmd.extend(["-threads", "1", "-i", path])
-        x, y, bw, bh = boxes[slot]
+        opacity = options["logoOpacity"]
+        if snapshot["version"] == 3 and slot != "sponsors":
+            from src.config.watermark_layout import image_rect
+
+            placement = snapshot["placements"]["clientTop" if slot == "arena" else slot]
+            x, y, bw, bh = image_rect(placement, info["width"], info["height"], width, height)
+            opacity = placement["opacity"]
+        else:
+            x, y, bw, bh = boxes[slot]
         scale = min(bw / info["width"], bh / info["height"])
         w, h = max(1, int(info["width"] * scale)), max(1, int(info["height"] * scale))
-        if slot != "sponsors":
+        if snapshot["version"] == 3 and slot != "sponsors":
+            w, h = bw, bh
+        if slot != "sponsors" and snapshot["version"] != 3:
             plate = "0x" + options["logoBackground"]
             filters.append(
                 f"{previous}drawbox=x={x}:y={y}:w={bw}:h={bh}:"
                 f"color={plate}@{options['backgroundOpacity']}:t=fill[bg{i}]"
             )
             previous = f"[bg{i}]"
-        filters.append(
-            f"[{i}:v]scale={w}:{h},format=rgba,colorchannelmixer=aa={options['logoOpacity']}[logo{i}]"
-        )
+        filters.append(f"[{i}:v]scale={w}:{h},format=rgba,colorchannelmixer=aa={opacity}[logo{i}]")
         label = "[v]" if i == len(selected) else f"[out{i}]"
         filters.append(
             f"{previous}[logo{i}]overlay=x={x + (bw - w) // 2}:"

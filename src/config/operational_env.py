@@ -66,6 +66,7 @@ def operational_config_to_env(config: dict[str, Any]) -> dict[str, str]:
                       'GN_CLIENT_WATERMARK_ENABLED': _bool(watermark['layout']['clientEnabled'])}
     return {
         **layout_env,
+        **({"GN_FINAL_CLIP_MODE": watermark["compositionMode"]} if watermark.get("compositionMode") else {}),
         **({"GN_SPONSOR_BANNER_JSON": json.dumps(watermark["branding"], separators=(",", ":"))} if watermark.get("branding") is not None else {}),
         "GN_CONFIG_VERSION": str(config.get("version", 1)),
         "GN_CONFIG_UPDATED_AT": str(config.get("updatedAt") or ""),

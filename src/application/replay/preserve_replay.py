@@ -132,7 +132,7 @@ class PreserveReplay:
                 # Assets are snapshotted before eligibility, so later config cannot change a replay.
                 policy = dict(job.details["policy"])
                 if not policy.get("assets_saved"):
-                    for key in ("watermark", "client_watermark", "top_watermark"):
+                    for key in ("watermark", "client_watermark", "top_watermark", "bottom_watermark"):
                         source = policy.get(key)
                         if source:
                             target = self.jobs.artifact(job, f"assets/{key}.png")
