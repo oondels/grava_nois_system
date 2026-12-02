@@ -276,3 +276,13 @@ legadas ocupam o rodapé, ajustar/desativar explicitamente antes de ativar a fai
 Confirmar pelo report e novo clipe; HTTP aceito não confirma aplicação. DEV, modo leve,
 metadata→S3→finalize e retenção de assets/filas continuam com seus contratos.
 Piloto físico e benchmark no Raspberry Pi permanecem pendentes nesta entrega.
+
+### Fundo das logos no editor compartilhado
+
+Em `layout_with_footer_v1`, cada placement aceita `backgroundOpacity` opcional.
+O renderer desenha preto na caixa arredondada para dentro, antes do PNG com sua
+própria opacidade; não reutiliza `options.backgroundOpacity` nem o alpha do rodapé.
+Sem o campo, não há camada adicional. Snapshot v3 conserva o valor; o renderer de
+layout v2 também respeita o campo em snapshots compatíveis. Sem alteração na
+quantidade de encodes, resolução, metadata→S3→finalize ou modo leve. Contrato,
+capacidade e limites: [Watermarks](WATERMARK_LAYOUT.md#fundo-preto-independente-por-logo).

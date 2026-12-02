@@ -28,11 +28,13 @@ class WatermarkLayoutTests(unittest.TestCase):
             if not script.exists(): continue
             with tempfile.TemporaryDirectory() as directory:
                 env=Path(directory)/'.env';output=Path(directory)/'config.json'
-                env.write_text('GN_WATERMARK_LAYOUT_JSON='+json.dumps(fixture(),separators=(',',':'))+'\nGN_CLIENT_WATERMARK_ENABLED=0\nGN_CAMERAS_JSON=[]\n')
+                layout=fixture();layout['default']['institutional']['backgroundOpacity']=.75
+                env.write_text('GN_WATERMARK_LAYOUT_JSON='+json.dumps(layout,separators=(',',':'))+'\nGN_CLIENT_WATERMARK_ENABLED=0\nGN_CAMERAS_JSON=[]\n')
                 result=subprocess.run(['bash',str(script),str(env),str(output)],capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stderr)
                 result=json.loads(output.read_text())['processing']['watermark']['layout']
                 self.assertFalse(result['clientEnabled']);self.assertEqual(result['assets'],fixture()['assets'])
+                self.assertEqual(result['default']['institutional']['backgroundOpacity'],.75)
 
     def test_overlap_bounds_and_institutional_validation(self):
         layout = fixture(); validate_layout(layout)

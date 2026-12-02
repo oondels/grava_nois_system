@@ -99,3 +99,7 @@ Quando houver divergência, a spec deve ser atualizada para refletir o comportam
 Novas capturas fixed exigem vínculo câmera–quadra, inclusive na quadra principal; cadastrar antes de iniciar a captura. Câmeras em quadras distintas do mesmo cliente: [contrato e rollout](system/CAMERA_VENUE_ASSIGNMENTS.md).
 
 Editor final compartilhado: modo opt-in layout_with_footer_v1 combina caixas v2 com faixa; snapshots anteriores preservados. Consulte specs de watermark/branding para implantação e limites de upload.
+
+Fundo preto por logo/câmera no editor compartilhado: `backgroundOpacity` separado
+da opacidade da imagem, padrão transparente e capacidade `logoBackgroundVersion:1`.
+[Contrato e compatibilidade](system/WATERMARK_LAYOUT.md#fundo-preto-independente-por-logo).
