@@ -6,19 +6,22 @@ Novos clipes normais usam Grava Nóis no canto superior esquerdo, logo da arena 
 superior direito e uma arte consolidada de patrocinadores no rodapé. A composição
 é gravada no MP4 enviado; reprodução e download usam esses mesmos bytes.
 
-O enquadramento da câmera é preservado: sem crop, resize do jogo ou resolução
-fixa. `ffprobe` determina largura/altura. Uma borda abaixo da imagem, com altura
-padrão de 15% da altura original, recebe os patrocinadores. Isso aumenta a altura
-final e muda a proporção do arquivo, mas não esconde a parte inferior do lance.
-Dimensões são arredondadas para pares; fontes ímpares recebem no máximo 1 pixel
-extra de borda. Sem patrocinadores válidos não há rodapé vazio. As logos superiores
-ocupam áreas sobrepostas pequenas: por padrão até 20% da largura e 12% da altura,
-com margem de 2% da menor dimensão e placa branca para contraste.
+O quadro da câmera mantém suas dimensões: sem crop, resize do jogo ou resolução
+fixa. `ffprobe` determina largura/altura. O rodapé é **sobreposto dentro do quadro**,
+com altura padrão de `80/576` (aproximadamente 13,89%), conforme a referência
+analisada em 1024 × 576: faixa entre y=496 e y=575, ocupando toda a largura.
+Não se adiciona altura. A faixa cobre a parte inferior da cena, como na referência.
+Fontes com dimensões ímpares recebem no máximo 1 pixel de alinhamento para H.264
+4:2:0; vídeos usuais com dimensões pares mantêm exatamente largura e altura.
+Sem patrocinadores válidos não há faixa nem cobertura da imagem nessa região.
+As logos superiores usam até 20% da largura e 12% da altura, com margem de 2%
+da menor dimensão e placa branca para contraste.
 
-Sobrepor o rodapé conservaria as dimensões, mas esconderia jogo. Reduzir o quadro
-para inserir a faixa diminuiria a área útil e exigiria barras adicionais. A borda
-adicionada foi escolhida por preservar todos os pixels da câmera. `VERTICAL_FORMAT`
-não recorta clipes novos neste fluxo. Fontes já verticais continuam verticais.
+A primeira implementação acrescentava uma borda abaixo da imagem. Essa opção
+foi substituída por solicitação do usuário após análise do vídeo de referência.
+Não se reduz a cena para abrir espaço: somente a área ocupada pela faixa é coberta.
+`VERTICAL_FORMAT` não recorta clipes novos neste fluxo. Fontes já verticais
+continuam verticais.
 
 - Normal: uma passagem H.264, `hqCrf`/`hqPreset`, áudio copiado, timestamps/fps
   preservados; thumbnail local extraída do vídeo final, no meio do clipe.
@@ -56,11 +59,12 @@ Exemplo (substituir IDs e arquivos pelos reais):
       "margin": 0.02,
       "logoWidth": 0.20,
       "logoHeight": 0.12,
-      "footerHeight": 0.15,
-      "footerPadding": 0.01,
+      "footerHeight": 0.1388888888888889,
+      "footerPadding": 0.0,
       "background": "181818",
       "logoBackground": "ffffff",
       "backgroundOpacity": 0.85,
+      "footerOpacity": 1.0,
       "logoOpacity": 1.0
     }
   },
@@ -122,15 +126,17 @@ Configuração JSON inválida também falha explicitamente; não deve ser usada 
 silenciar branding. Corrigir configuração antes de liberar o device.
 
 Limites proporcionais: margem 0,5–5%; largura de logo 5–35%; altura 3–20%; rodapé
-5–25%; padding 0–2%; opacidade de fundo 50–100%, de imagem 10–100%. Fundo em RGB
-hexadecimal. No rodapé, opacidade mistura a cor com a borda preta adicionada, pois
-não existe imagem da câmera por baixo. As placas superiores misturam com a cena.
+5–25%; padding 0–2%; opacidade das placas superiores 50–100%, de imagem 10–100%.
+`footerOpacity` aceita 0–1 e vale 1 por padrão: fundo opaco como na referência.
+Valores menores misturam a cor com a cena sob o rodapé. Cores em RGB hexadecimal.
 
 ## Persistência e custo
 
 O imediato grava `media_policy` atomicamente antes do encode, com modo, qualidade,
 seleção e SHA-256 dos PNGs. O diferido grava `media_policy_version=1` e `branding`
-na política, mantendo cópia dos assets no job. Novos arquivos locais entram no
+na política, mantendo cópia dos assets no job. `branding.version=2` identifica
+o rodapé sobreposto. Snapshots `branding.version=1` mantêm a borda externa anterior,
+sem alterar retries; a versão 1 do JSON de configuração local não muda. Novos arquivos locais entram no
 catálogo existente `files/client-versions/<sha256>.png`; mudar uma logo não sobrescreve
 uma revisão em uso. A promoção de novas revisões por branding recusa crescimento
 além de 128 PNGs ou 64 MiB no catálogo. Não há exclusão automática: liberar espaço
@@ -170,7 +176,7 @@ geometria, pixels/alpha, resolução alternativa, ativos inválidos, modos leve/
 congelamento e retries. Isso não substitui validação visual com as artes oficiais
 de cada arena, clipe autorizado de câmera e benchmark no Raspberry Pi alvo.
 
-### Evidência local de 2026-12-02
+### Evidência da primeira composição (borda externa, superada)
 
 Prévia em `/home/oendel/Documentos/grava-nois-branding-preview-20261202`, com antes,
 depois, JPEGs e `validation.json`. Fonte sintética de 3 s, 24 fps, áudio AAC;
@@ -191,3 +197,20 @@ ignorado (câmera opt-in); cobertura de branches de domain/application em 92,40%
 Ruff dos módulos/scripts/testes novos e `git diff --check` aprovados. No frontend,
 build isolado e 6 testes de thumbnail passaram; Chrome headless confirmou
 `object-fit: contain` com vídeo 960 × 620 no componente real. Sem API ou AWS reais.
+
+### Rodapé sobreposto — referência aprovada
+
+Novas prévias em `/home/oendel/Documentos/grava-nois-branding-overlay-20261202`,
+com clipes sintéticos 1024 × 576 e 640 × 480, mantendo essas dimensões na saída.
+A proporção da faixa é 80/576, sem padding por padrão e com fundo opaco; a arte
+consolidada usa contain e preserva sua proporção, com fundo de ponta a ponta.
+Os testes verificam os limites da faixa, pixels imediatamente acima dela, dimensões,
+áudio/duração/fps e a compatibilidade de snapshots v1 com borda externa.
+
+Medição da composição sobreposta: clipes de 3 s a 24 fps, libx264 medium/CRF 18,
+uma thread, no mesmo ambiente Linux x86_64 acima: 1,155 s em 1024 × 576 e
+0,773 s em 640 × 480. Duração, fps e dimensões preservados; não representa
+benchmark em Raspberry Pi nem medição sob captura concorrente.
+
+Validação da correção: 527 testes aprovados, 1 ignorado (câmera opt-in),
+cobertura de branches de domain/application em 92,40%; Ruff e diff-check aprovados.

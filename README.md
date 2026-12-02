@@ -1,8 +1,9 @@
 # Grava Nóis System — Sistema de Captura de Vídeos
 
 Identidade visual dos novos replays: Grava Nóis no topo esquerdo, arena no topo
-direito e patrocinadores em borda inferior adicionada, preservando a imagem da
-câmera. Normal gera thumbnail local do vídeo final; leve copia sem marcas/JPEG.
+direito e patrocinadores sobrepostos na parte inferior do quadro, mantendo as
+dimensões do vídeo e cobrindo aproximadamente 13,89% da altura da cena. Normal gera
+thumbnail local do vídeo final; leve copia sem marcas/JPEG.
 [Configuração, exemplos, compatibilidade e prévia](docs/specs/system/VIDEO_BRANDING.md).
 
 
@@ -1449,7 +1450,7 @@ python3 main.py
 | Marca d'água local | ✅ Sim | ❌ Não |
 | Encode do watermark | `GN_HQ_CRF` + `GN_HQ_PRESET` | Sem encode no worker |
 | Perfil RTSP inferido | `hq` | `compatible` |
-| Enquadramento da câmera (novos clipes) | Preservado; rodapé externo | Preservado |
+| Enquadramento da câmera (novos clipes) | Dimensões preservadas; rodapé sobreposto | Preservado |
 | Thumbnail local do arquivo final | ✅ Sim | ❌ Não |
 | Cálculo SHA-256 | enqueue + upload | upload |
 | Artefato local principal | `highlights_wm/` | `highlights_wm/` |

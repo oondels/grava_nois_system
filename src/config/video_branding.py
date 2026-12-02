@@ -9,11 +9,12 @@ DEFAULTS = {
     "margin": 0.02,
     "logoWidth": 0.20,
     "logoHeight": 0.12,
-    "footerHeight": 0.15,
-    "footerPadding": 0.01,
+    "footerHeight": 80 / 576,
+    "footerPadding": 0.0,
     "background": "181818",
     "logoBackground": "ffffff",
     "backgroundOpacity": 0.85,
+    "footerOpacity": 1.0,
     "logoOpacity": 1.0,
 }
 LIMITS = {
@@ -23,6 +24,7 @@ LIMITS = {
     "footerHeight": (0.05, 0.25),
     "footerPadding": (0, 0.02),
     "backgroundOpacity": (0.5, 1),
+    "footerOpacity": (0, 1),
     "logoOpacity": (0.1, 1),
 }
 

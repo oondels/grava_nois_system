@@ -147,7 +147,7 @@ def snapshot_branding(primary, client_id, venue_id, catalog=None, client_enabled
             )
             paths[slot], assets[slot] = None, None
     return {
-        "version": 1,
+        "version": 2,
         "options": selected["options"],
         "paths": paths,
         "assets": assets,
@@ -156,28 +156,38 @@ def snapshot_branding(primary, client_id, venue_id, catalog=None, client_enabled
     }
 
 
-def geometry(width, height, options, sponsors):
+def geometry(width, height, options, sponsors, *, overlay=True):
     options = validate_options(options)
     if width < 16 or height < 16:
         raise ValueError("branding_invalid_frame")
     margin = max(1, round(min(width, height) * options["margin"]))
     box_w = max(2, round(width * options["logoWidth"]))
     box_h = max(2, round(height * options["logoHeight"]))
-    footer = max(2, round(height * options["footerHeight"] / 2) * 2) if sponsors else 0
+    footer = 0
+    if sponsors:
+        footer = (
+            max(1, round(height * options["footerHeight"]))
+            if overlay
+            else max(2, round(height * options["footerHeight"] / 2) * 2)
+        )
     padding = round(min(width, height) * options["footerPadding"])
+    footer_y = height - footer if overlay else height
     return {
         "width": (width + 1) // 2 * 2,
-        "height": (height + footer + 1) // 2 * 2,
+        "height": (height + (0 if overlay else footer) + 1) // 2 * 2,
         "institutional": (margin, margin, box_w, box_h),
         "arena": (width - margin - box_w, margin, box_w, box_h),
-        "sponsors": (padding, height + padding, width - 2 * padding, footer - 2 * padding),
+        "sponsors": (padding, footer_y + padding, width - 2 * padding, footer - 2 * padding),
         "footer": footer,
+        "footer_y": footer_y,
     }
 
 
 def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, runner=None):
     from src.video.processor import ffprobe_metadata
 
+    if snapshot.get("version") not in (1, 2):
+        raise ValueError("branding_unsupported_snapshot")
     meta = ffprobe_metadata(Path(source))
     options = validate_options(snapshot["options"])
     selected = []
@@ -197,13 +207,17 @@ def compose(source, output, snapshot, *, crf=18, preset="medium", threads=1, run
                 raise ValueError("branding_institutional_unavailable") from None
             logger.warning("Branding: asset opcional %s indisponivel; omitido", slot)
     width, height = int(meta["width"]), int(meta["height"])
-    boxes = geometry(width, height, options, any(s[0] == "sponsors" for s in selected))
+    overlay = snapshot["version"] >= 2
+    boxes = geometry(
+        width, height, options, any(s[0] == "sponsors" for s in selected), overlay=overlay
+    )
     color = "0x" + options["background"]
     padding = f"pad={boxes['width']}:{boxes['height']}:0:0:color=black"
     if boxes["footer"]:
+        footer_opacity = options["footerOpacity"] if overlay else options["backgroundOpacity"]
         padding += (
-            f",drawbox=x=0:y={height}:w=iw:h={boxes['footer']}:"
-            f"color={color}@{options['backgroundOpacity']}:t=fill"
+            f",drawbox=x=0:y={boxes['footer_y']}:w=iw:h={boxes['footer']}:"
+            f"color={color}@{footer_opacity}:t=fill"
         )
     filters = [f"[0:v]{padding}[base]"]
     previous = "[base]"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-02 — Rodapé dentro do quadro conforme referência
+
+- Substitui a borda externa por faixa sobreposta, sem aumentar as dimensões dos vídeos novos. Padrão de 80/576 da altura: em 1024 × 576, ocupa as últimas 80 linhas.
+- Fundo de ponta a ponta, opaco por padrão (`footerOpacity=1`), sem padding padrão. A faixa cobre a cena inferior; logos superiores e modos normal/leve/DEV permanecem.
+- Novos snapshots branding v2; snapshots v1 e arquivos finais já gerados conservam sua composição para retries. Atualiza prévia e testes de pixels, dimensões e compatibilidade.
+
+
 ## 2026-12-02 — Identidade visual por arena no replay
 
 - Novos clipes normais: Grava Nóis no topo esquerdo, arena no topo direito e arte consolidada de patrocinadores em borda adicionada abaixo do quadro, sem crop/redimensionamento da câmera.

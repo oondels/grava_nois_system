@@ -142,10 +142,11 @@ Ao importar sidecar legado, `remote_finalize.status=ok` prevalece sobre o status
 ## 7. Worker processing path
 
 Novos clipes seguem [VIDEO_BRANDING](VIDEO_BRANDING.md): institucional no topo
-esquerdo, arena no topo direito e arte de patrocinadores em borda inferior adicionada.
-Não há crop da câmera. Dimensões vêm do arquivo real; ausência de patrocinadores
-válidos mantém a altura original. Snapshots v2/políticas anteriores e vídeos finais
-prontos conservam a composição admitida.
+esquerdo, arena no topo direito e arte de patrocinadores sobreposta na parte inferior.
+Não há crop da câmera nem aumento de altura. Dimensões vêm do arquivo real; a faixa
+cobre cerca de 13,89% da cena. Sem patrocinadores válidos, essa região fica livre.
+Snapshots legados `watermark_snapshot` v2, `branding.version=1`, políticas anteriores
+e vídeos finais prontos conservam a composição admitida.
 
 ### Normal mode (light_mode=false)
 

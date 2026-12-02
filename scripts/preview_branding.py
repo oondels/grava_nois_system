@@ -42,7 +42,7 @@ def main():
         ("arena", "320x140", "ARENA DEMO", "32"),
         (
             "sponsors",
-            "1200x100",
+            "1280x100",
             "PATROCINADOR A     |     PATROCINADOR B     |     PATROCINADOR C",
             "27",
         ),
@@ -74,7 +74,7 @@ def main():
         "processor": platform.machine(),
         "cases": [],
     }
-    for width, height in ((960, 540), (640, 480)):
+    for width, height in ((1024, 576), (640, 480)):
         before = root / f"before-{width}x{height}.mp4"
         after = root / f"after-{width}x{height}.mp4"
         run(

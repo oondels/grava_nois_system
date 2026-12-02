@@ -1,7 +1,8 @@
 # Processamento diferido — etapa edge
 
 Políticas novas (`media_policy_version=1`) usam [VIDEO_BRANDING](VIDEO_BRANDING.md),
-com assets congelados e rodapé fora da imagem. No modo leve, a etapa de mídia copia
+com assets congelados e rodapé sobreposto dentro do quadro (branding v2).
+Snapshots branding v1 preservam a borda externa anterior. No modo leve, a etapa de mídia copia
 os bytes e a etapa de thumbnail marca conclusão sem gerar JPEG. Políticas anteriores
 mantêm seu comportamento; estados/locks/janelas/recibos não mudam.
 

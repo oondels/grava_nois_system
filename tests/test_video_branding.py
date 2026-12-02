@@ -64,16 +64,21 @@ class BrandingConfigurationTests(unittest.TestCase):
             for client, venue in (("other", "first"), (None, "first"), ("a", None)):
                 self.assertEqual(select_branding(client, venue), {"options": DEFAULTS})
 
-    def test_geometry_keeps_camera_pixels_and_reserves_footer_only_for_sponsors(self):
+    def test_geometry_overlays_footer_without_changing_frame_dimensions(self):
         for w, h in ((1920, 1080), (1280, 720), (640, 480), (720, 1280)):
             with self.subTest(w=w, h=h):
                 boxes = geometry(w, h, DEFAULTS, True)
                 self.assertEqual(boxes["width"], w)
-                self.assertGreater(boxes["height"], h)
+                self.assertEqual(boxes["height"], h)
                 self.assertEqual(boxes["height"] % 2, 0)
-                self.assertGreaterEqual(boxes["sponsors"][1], h)
+                self.assertEqual(boxes["sponsors"][1], h - boxes["footer"])
                 self.assertGreater(boxes["arena"][0], w / 2)
                 self.assertEqual(geometry(w, h, DEFAULTS, False)["height"], h)
+
+    def test_reference_footer_occupies_last_80_of_576_rows(self):
+        boxes = geometry(1024, 576, DEFAULTS, True)
+        self.assertEqual((boxes["width"], boxes["height"]), (1024, 576))
+        self.assertEqual(boxes["sponsors"], (0, 496, 1024, 80))
 
     def test_invalid_options_cannot_inject_filters_or_unbounded_geometry(self):
         for options in (
@@ -188,9 +193,9 @@ class BrandingMediaTests(unittest.TestCase):
             )
             self.assertIsNone(disabled["paths"]["arena"])
 
-    def test_real_geometry_audio_timing_and_pixels_at_two_resolutions(self):
+    def test_real_geometry_audio_timing_and_pixels_at_three_resolutions(self):
         snapshot = self.snapshot(options={"logoOpacity": 1, "backgroundOpacity": 1})
-        for w, h in ((320, 180), (640, 480)):
+        for w, h in ((320, 180), (640, 480), (1024, 576)):
             source = self.source(w, h)
             output = self.root / f"final-{w}.mp4"
             compose(source, output, snapshot, preset="ultrafast")
@@ -251,6 +256,17 @@ class BrandingMediaTests(unittest.TestCase):
                     value[channel], max(value[(channel + 1) % 3], value[(channel + 2) % 3]) + 40
                 )
             self.assertLess(max(pixel(w // 2, h // 2)) - min(pixel(w // 2, h // 2)), 8)
+            # Full-width opaque footer replaces the scene, including outside the PNG.
+            self.assertLess(max(pixel(1, h - 2)), 35)
+            self.assertGreater(min(pixel(w // 2, boxes["footer_y"] - 3)), 100)
+
+    def test_existing_v1_snapshot_keeps_extended_footer(self):
+        snapshot = self.snapshot(options={"footerHeight": 0.15, "footerPadding": 0.01})
+        snapshot["version"] = 1
+        source = self.source()
+        final = self.root / "legacy-extended.mp4"
+        compose(source, final, snapshot, preset="ultrafast")
+        self.assertEqual(ffprobe_metadata(final)["height"], 208)
 
     def test_light_deferred_is_byte_identical_without_thumbnail(self):
         source = self.source()
@@ -371,7 +387,7 @@ class BrandingMediaTests(unittest.TestCase):
             ready = replace(job, artifact_location="artifacts/final.mp4")
             media.thumbnail(ready, lock)
         self.assertEqual(metadata["width"], 320)
-        self.assertEqual(metadata["height"], 208)
+        self.assertEqual(metadata["height"], 180)
         thumb = repo.artifact(ready, "artifacts/thumbnail.jpg")
         self.assertEqual(ffprobe_metadata(thumb)["height"], metadata["height"])
 
