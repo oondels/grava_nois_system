@@ -280,7 +280,8 @@ Piloto físico e benchmark no Raspberry Pi permanecem pendentes nesta entrega.
 ### Fundo das logos no editor compartilhado
 
 Em `layout_with_footer_v1`, cada placement aceita `backgroundOpacity` opcional.
-O renderer desenha preto na caixa arredondada para dentro, antes do PNG com sua
+O renderer desenha preto ou branco (`backgroundColor`, ausente=black) na caixa
+arredondada para dentro, antes do PNG com sua
 própria opacidade; não reutiliza `options.backgroundOpacity` nem o alpha do rodapé.
 Sem o campo, não há camada adicional. Snapshot v3 conserva o valor; o renderer de
 layout v2 também respeita o campo em snapshots compatíveis. Sem alteração na

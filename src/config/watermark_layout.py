@@ -25,7 +25,8 @@ def validate_layout(layout):
         require(isinstance(items, dict) and set(items) == set(SLOTS), 'invalid_watermark_placements')
         for slot, p in items.items():
             required = {'enabled', 'x', 'y', 'width', 'height', 'opacity'}
-            require(isinstance(p, dict) and required <= set(p) <= required | {'backgroundOpacity'}, 'invalid_watermark_placement')
+            require(isinstance(p, dict) and required <= set(p) <= required | {'backgroundOpacity', 'backgroundColor'}, 'invalid_watermark_placement')
+            require(p.get('backgroundColor', 'black') in ('black', 'white'), 'invalid_watermark_background_color')
             require(isinstance(p['enabled'], bool), 'invalid_watermark_enabled')
             background = p.get('backgroundOpacity', 0)
             require(type(background) in (int, float) and math.isfinite(background) and 0 <= background <= 1, 'invalid_watermark_background_opacity')
@@ -59,9 +60,12 @@ def image_rect(placement, image_width, image_height, width, height):
 
 
 def background_filter(placement, width, height):
-    """Opaque black plate follows the box, independently of the contained PNG."""
+    """Black/white plate follows the box, independently of the contained PNG."""
+    color = placement.get('backgroundColor', 'black')
+    if color not in ('black', 'white'):
+        raise ValueError('invalid_watermark_background_color')
     opacity = placement.get('backgroundOpacity', 0)
     if not opacity:
         return None
     x, y, w, h = box_rect(placement, width, height)
-    return f'drawbox=x={x}:y={y}:w={w}:h={h}:color=black@{opacity}:t=fill'
+    return f'drawbox=x={x}:y={y}:w={w}:h={h}:color={color}@{opacity}:t=fill'

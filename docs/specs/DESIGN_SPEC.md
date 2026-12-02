@@ -100,6 +100,7 @@ Novas capturas fixed exigem vínculo câmera–quadra, inclusive na quadra princ
 
 Editor final compartilhado: modo opt-in layout_with_footer_v1 combina caixas v2 com faixa; snapshots anteriores preservados. Consulte specs de watermark/branding para implantação e limites de upload.
 
-Fundo preto por logo/câmera no editor compartilhado: `backgroundOpacity` separado
-da opacidade da imagem, padrão transparente e capacidade `logoBackgroundVersion:1`.
+Fundo preto ou branco por logo/câmera no editor compartilhado: `backgroundOpacity` separado
+da opacidade da imagem, padrão preto transparente; `logoBackgroundVersion:1`
+para opacidade e `logoBackgroundColorVersion:1` para escolha da cor.
 [Contrato e compatibilidade](system/WATERMARK_LAYOUT.md#fundo-preto-independente-por-logo).
