@@ -140,6 +140,7 @@ class DeferredMedia:
                 snapshot = {**policy["branding"], "paths": {
                     "institutional": asset("watermark"),
                     "arena": asset("top_watermark"),
+                    "clientBottom": asset("bottom_watermark") if policy.get("bottom_watermark") else None,
                     "sponsors": asset("client_watermark"),
                 }}
                 compose(source, temporary, snapshot, crf=policy["crf"], preset=policy["preset"],

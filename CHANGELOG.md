@@ -312,3 +312,7 @@
 
 
 O adaptador de snapshot legado projeta explicitamente os campos escalares da watermark; layout v2 continua no snapshot do pipeline de processamento. O contrato de sidecar inclui origem de câmera/quadra também no caso legado, com vínculo desabilitado.
+
+## 2026-12-02 — Editor compartilhado de clipe final
+
+Editor de clipe final: composição conjunta opt-in preserva layout por câmera e faixa da arena; exige API e device com finalClipEditorVersion:1. Upload de logos normaliza transparência/proporção sem cortar arte. Ver documentação de watermarks/branding/manutenção.

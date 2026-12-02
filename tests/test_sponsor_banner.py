@@ -44,13 +44,14 @@ class SponsorBannerTests(unittest.TestCase):
                 env.write_text(
                     "GN_SPONSOR_BANNER_JSON="
                     + json.dumps(value, separators=(",", ":"))
-                    + "\nGN_CAMERAS_JSON=[]\n"
+                    + "\nGN_CAMERAS_JSON=[]\nGN_FINAL_CLIP_MODE=layout_with_footer_v1\n"
                 )
                 script = Path(__file__).resolve().parents[2] / repo / "env_to_config.sh"
                 result = subprocess.run(
                     ["bash", str(script), str(env), str(output)], capture_output=True, text=True
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(output.read_text())["processing"]["watermark"]["compositionMode"],"layout_with_footer_v1")
                 self.assertEqual(
                     json.loads(output.read_text())["processing"]["watermark"]["branding"], value
                 )

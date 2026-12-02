@@ -220,6 +220,7 @@ class WatermarkConfig:
 
     layout: Optional[dict] = None
     branding: Optional[dict] = None
+    composition_mode: str | None = None
     relative_width: float = 0.18
     opacity: float = 0.8
     margin: int = 5
@@ -518,6 +519,7 @@ def _build_from_env() -> OperationalConfig:
             watermark=WatermarkConfig(
                 layout=_load_watermark_layout_env(),
                 branding=load_branding_env(),
+                composition_mode=os.getenv("GN_FINAL_CLIP_MODE") or None,
                 relative_width=max(0.01, _env_float("GN_WM_REL_WIDTH", 0.18)),
                 opacity=max(0.0, min(1.0, _env_float("GN_WM_OPACITY", 0.8))),
                 margin=_env_margin(),
@@ -685,6 +687,7 @@ def _apply_json(base: OperationalConfig, data: dict[str, Any]) -> OperationalCon
         watermark=WatermarkConfig(
             layout=wm_d.get("layout", base.processing.watermark.layout),
             branding=wm_d.get("branding", base.processing.watermark.branding),
+            composition_mode=wm_d.get("compositionMode", base.processing.watermark.composition_mode),
             relative_width=max(
                 0.01, _get(wm_d, "relativeWidth", base.processing.watermark.relative_width)
             ),

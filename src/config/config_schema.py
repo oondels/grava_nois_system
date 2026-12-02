@@ -274,6 +274,12 @@ def validate_config_dict(data: dict[str, Any]) -> list[str]:
             f"processing.lmPreset inválido: {lm_preset!r}. Válidos: {sorted(_VALID_PRESETS)}"
         )
 
+    mode = (
+        (processing.get("watermark") or {}).get("compositionMode")
+        if isinstance(processing.get("watermark"), dict) else None
+    )
+    if mode is not None and (mode != "layout_with_footer_v1" or not processing["watermark"].get("layout")):
+        errors.append("invalid_final_clip_mode")
     branding = (processing.get("watermark") or {}).get("branding") if isinstance(processing.get("watermark"), dict) else None
     if branding is not None:
         try:

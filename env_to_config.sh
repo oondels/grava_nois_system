@@ -543,6 +543,7 @@ config: dict = {
         "lmCrf":          _int_range("GN_LM_CRF", 26, 0, 51),
         "lmPreset":       _str("GN_LM_PRESET", "veryfast") or "veryfast",
         "watermark": {
+            **({"compositionMode": _str("GN_FINAL_CLIP_MODE", "")} if _str("GN_FINAL_CLIP_MODE", "") else {}),
             **({"branding": json.loads(_str("GN_SPONSOR_BANNER_JSON", "{}"))} if _str("GN_SPONSOR_BANNER_JSON", "") else {}),
             **({"layout": {**json.loads(_str("GN_WATERMARK_LAYOUT_JSON", "{}")), "clientEnabled": _bool("GN_CLIENT_WATERMARK_ENABLED", True)}} if _str("GN_WATERMARK_LAYOUT_JSON", "") else {}),
             "relativeWidth": max(0.01, _float("GN_WM_REL_WIDTH", 0.18)),

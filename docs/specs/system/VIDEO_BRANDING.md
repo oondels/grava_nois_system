@@ -248,3 +248,31 @@ Evidência local em `/home/oendel/Documentos/grava-nois-patrocinadores-dinamicos
 1024×576 e 640×480 permanecem com essas dimensões, 3 s/24 fps e áudio; composição
 1,113 s e 0,735 s no i5-13420H, libx264 medium/CRF18/uma thread. Artes demonstrativas.
 Não equivale à homologação de câmera/Raspberry Pi ou serviços externos.
+
+## Editor compartilhado e composição conjunta (2026-12-02)
+
+Menu administrativo **Editar Clipe Final**, rota `/admin/final-clip-editor`; Clientes,
+Operações e ClientArena montam FinalClipEditor, com painéis de logos e sponsors.
+Motor de movimento/resize/teclado e loader Blob compartilhados. Cliente mantém apenas
+sponsors; geometria institucional é administrativa e seu arquivo permanece protegido.
+Salvamentos de layout por device e sponsors por arena são separados e versionados.
+
+`processing.watermark.compositionMode=layout_with_footer_v1` exige inventário autenticado
+`finalClipEditorVersion:1` e layout v2 válido. API rejeita sobreposição com a faixa.
+O novo snapshot branding v3 usa todas as caixas v2 e acrescenta faixa, sem duplicar
+branding.arena. Vertical é calculado antes das camadas; entrada sem esse modo preserva
+comportamento anterior. Snapshot diferido copia também bottom_watermark como quarto
+asset; versões antigas não são reinterpretadas. Não fazer downgrade com filas novas.
+
+Upload humano de logos: PNG estático até 2 MiB, 8192 por lado e 16 megapixels.
+Subprocesso remove apenas bordas alpha=0, reduz sem ampliar até 2048 por lado e
+rejeita saída acima de 2 MiB. Branco e semitransparência são preservados; contain
+centraliza na caixa. Import HMAC, institucional, faixas prontas e assets antigos
+não recebem trim. Não há geração no movimento do mouse nem nova migration.
+
+Implantar API primeiro, system/conversores depois, frontend por último. A edição
+completa fica bloqueada sem capacidade; só salvar layout ativa o modo novo. Se logos
+legadas ocupam o rodapé, ajustar/desativar explicitamente antes de ativar a faixa.
+Confirmar pelo report e novo clipe; HTTP aceito não confirma aplicação. DEV, modo leve,
+metadata→S3→finalize e retenção de assets/filas continuam com seus contratos.
+Piloto físico e benchmark no Raspberry Pi permanecem pendentes nesta entrega.

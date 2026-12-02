@@ -187,6 +187,8 @@ class DeferredRuntime:
                     self.identity.get("client_id"),
                     venue_id or self.identity.get("venue_id"),
                     catalog=p.watermark.layout,
+                    composition_mode=p.watermark.composition_mode,
+                    vertical=p.vertical_format,
                     remote=p.watermark.branding,
                     camera_id=camera_id,
                     client_enabled=load_client_watermark_enabled(),
@@ -215,6 +217,7 @@ class DeferredRuntime:
             "watermark": primary,
             "client_watermark": str(client_logo) if client_logo else None,
             "top_watermark": str(top_logo) if top_logo else None,
+            "bottom_watermark": branding["paths"].get("clientBottom") if branding else None,
             "config_version": cfg.config_version,
             "schedule_required": p.deferred_enabled,
             "dev": self.dev_mode,
@@ -474,7 +477,10 @@ class DeferredRuntime:
                     frozen = meta["media_policy"]
                     policy.update(light_mode=frozen["light_mode"], crf=frozen["crf"], preset=frozen["preset"],
                                   branding=frozen.get("branding"))
-                    for key, slot in (("watermark", "institutional"), ("client_watermark", "sponsors"), ("top_watermark", "arena")):
+                    for key, slot in (
+                        ("watermark", "institutional"), ("client_watermark", "sponsors"),
+                        ("top_watermark", "arena"), ("bottom_watermark", "clientBottom")
+                    ):
                         policy[key] = (frozen.get("branding") or {}).get("paths", {}).get(slot)
                 elif meta.get("watermark_snapshot"):
                     frozen = meta["watermark_snapshot"]
@@ -530,7 +536,7 @@ class DeferredRuntime:
                     actual, self.jobs.artifact(job, job.artifact_location or job.source_location)
                 )
                 if not processed and not uploaded and not finalized:
-                    for key in ("watermark", "client_watermark", "top_watermark"):
+                    for key in ("watermark", "client_watermark", "top_watermark", "bottom_watermark"):
                         if policy.get(key):
                             relative = f"assets/{key}.png"
                             durable_copy(Path(policy[key]), self.jobs.artifact(job, relative))
