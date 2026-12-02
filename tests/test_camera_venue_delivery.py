@@ -44,6 +44,9 @@ class CameraVenueDeliveryTests(unittest.TestCase):
                     "captured_at": "2026-01-01T12:00:00Z", "policy": {},
                 })
             jobs.save(job)
+            artifact = jobs.artifact(job, job.artifact_location)
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_bytes(b"processed-fixture")
             client = Mock(device_id="d1", client_id="c1", venue_id="principal")
             client.is_configured.return_value = True
             client.extract_clip_registration.return_value = {"clip_id": "remote", "upload_url": "test"}

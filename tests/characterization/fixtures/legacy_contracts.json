@@ -21,7 +21,8 @@
     "seg_time": 1,
     "pre_segments": 5,
     "post_segments": 3,
-    "status": "queued"
+    "status": "queued",
+    "capture_client_id": null
   },
   "api_error_policy": [
     {

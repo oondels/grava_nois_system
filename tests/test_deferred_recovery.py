@@ -177,7 +177,7 @@ class LegacyMigrationTests(unittest.TestCase):
         self.runtime.cameras = []
         self.runtime.storage = Mock()
         self.runtime.events = Mock()
-        self.runtime.policy = lambda camera_id=None: {"max_attempts": 3, "assets_saved": True}
+        self.runtime.policy = lambda camera_id=None, venue_id=None, prepare_assets=True: {"max_attempts": 3, "assets_saved": True}
         self.config = OperationalConfig()
         self.config.processing.deferred_enabled = True
         patcher = patch(
@@ -306,7 +306,7 @@ class RuntimeWiringTests(unittest.TestCase):
                     runtime._monitor()
                     self.assertEqual(4, len(runtime._threads))
                     self.assertEqual({}, runtime.snapshot()["queues"])
-                    self.assertTrue(runtime.policy()["dev"])
+                    self.assertTrue(runtime.policy(prepare_assets=False)["dev"])
                     self.assertTrue((runtime.events.root / "state.json").exists())
                     self.assertEqual(2, client.subscribe.call_count)
                 finally:

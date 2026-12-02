@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-02 — Identidade visual por arena no replay
+
+- Novos clipes normais: Grava Nóis no topo esquerdo, arena no topo direito e arte consolidada de patrocinadores em borda adicionada abaixo do quadro, sem crop/redimensionamento da câmera.
+- Configuração local `GN_VIDEO_BRANDING_JSON` por cliente/quadra, PNGs limitados/verificados, catálogo imutável e snapshots por clipe. Assets opcionais inválidos são omitidos; institucional obrigatório segue erro/retry.
+- Modo leve novo copia o highlight sem watermark nem thumbnail local. Normal gera JPEG do MP4 final também no worker imediato; políticas anteriores mantêm compatibilidade.
+- Retries reutilizam o artefato final, verificam hash e preservam a pendência em nova falha. Metadados/tamanho/hash descrevem os bytes enviados; HMAC, PUT e finalize permanecem no fluxo existente.
+- Prévia sintética reproduzível e testes de geometria, isolamento, assets, mídia e recuperação. Sem deploy ou homologação física; AWS/API não alterados; ajuste de contain no frontend é entregue separadamente.
+
+
 ## Documentação operacional — 2026-11-05
 
 - `docs(device)`: destaca vínculo obrigatório inclusive na quadra principal e orienta diagnóstico do 403 sem alterar snapshots ou política de filas.

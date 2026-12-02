@@ -1,4 +1,9 @@
-# Watermarks proporcionais no processamento
+# Watermarks proporcionais v2 e compatibilidade
+
+Novos clipes seguem [VIDEO_BRANDING](VIDEO_BRANDING.md). Este documento descreve o
+contrato v2 preservado para sincronização de assets e snapshots anteriores. Suas
+coordenadas não alteram a composição nova; os três assets podem ser referenciados
+explicitamente por `catalog:slot` na configuração local de branding.
 
 Atualização remota de logos/imagens e ajuste de posicionamento e dimensionamento pelo layout da câmera implementados e validados no dispositivo piloto, conforme confirmação do responsável em 2026-10-07. Registro conjunto de validação: [MAINTENANCE.md](MAINTENANCE.md).
 

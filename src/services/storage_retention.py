@@ -67,6 +67,9 @@ def prune_legacy_failed(
                 if last is None or now - last < RETENTION_SECONDS:
                     continue
                 files = [video, sidecar]
+                thumbnail = video.with_suffix(".jpg")
+                if _safe_file(thumbnail):
+                    files.append(thumbnail)
                 if _safe_file(error):
                     files.append(error)
                 size = sum(path.stat().st_size for path in files)

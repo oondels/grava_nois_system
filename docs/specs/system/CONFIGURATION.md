@@ -1,5 +1,12 @@
 # CONFIGURATION.md — Modelo de configuração do grava_nois_system
 
+Branding local por cliente/quadra: `GN_VIDEO_BRANDING_JSON`, descrito em
+[VIDEO_BRANDING](VIDEO_BRANDING.md). Não integra o schema/hash MQTT atual.
+Novos clipes preservam enquadramento: `verticalFormat` fica restrito à compatibilidade
+com políticas anteriores. `lightMode=true` agora copia sem watermark/thumbnail;
+normal usa composição e JPEG local do vídeo final.
+
+
 Contrato administrativo vigente: [DEVICE_RELIABILITY.md](./DEVICE_RELIABILITY.md). `.env` usa controle v2 integralmente assinado, sem fallback v1; comandos usam IPC durável v2 e ACK aplicativo assinado. Registros históricos de fase 1 não descrevem o dispatcher ativo.
 
 

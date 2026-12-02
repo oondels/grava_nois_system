@@ -228,6 +228,7 @@ def enqueue_clip(cfg: CaptureConfig, clip_path: Path) -> Path:
     meta = ffprobe_metadata(clip_path)
     payload = {
         "type": "highlight_raw",
+        "capture_client_id": os.getenv("GN_CLIENT_ID") or os.getenv("CLIENT_ID"),
         "camera_id": cfg.camera_id,
         "camera_metadata_enabled": True,
         "camera_assignment_enabled": bool(getattr(cfg, "venue_id", None)),
@@ -489,15 +490,23 @@ def generate_thumbnail(
     cmd = [
         "ffmpeg",
         "-nostdin",
+        "-v",
+        "error",
         "-y",
+        "-threads",
+        "1",
         "-ss",
         f"{t:.3f}",
         "-i",
         str(input_path),
         "-frames:v",
         "1",
+        "-threads",
+        "1",
+        "-update",
+        "1",
         "-q:v",
         "2",
         str(output_path),
     ]
-    subprocess.run(cmd, check=True)
+    subprocess.run(cmd, check=True, timeout=30)

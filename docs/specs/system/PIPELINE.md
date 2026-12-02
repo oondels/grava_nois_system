@@ -141,29 +141,27 @@ Ao importar sidecar legado, `remote_finalize.status=ok` prevalece sobre o status
 
 ## 7. Worker processing path
 
-Nos dois modos e formatos, a logo horizontal do cliente fica no canto inferior esquerdo (`client_logo_wm.png`, alternativa `client_logo.png`) e a logo circular fica no canto superior esquerdo (`client_logo_top_wm.png`, alternativa `client_logo_top.png`). As duas logos do cliente são opcionais: no encode, cada imagem ausente é omitida com warning, preservando as demais e permitindo continuar até upload/finalize sem consumir retries por essa ausência. A imagem institucional continua obrigatória. Ambas usam margem e opacidade de `processing.watermark.*`; sobre a largura relativa base, a superior aplica fator 0.70 e a inferior 1.05, preservando a proporção, e são omitidas com `GN_CLIENT_WATERMARK_ENABLED=0`. A marca Grava Nóis permanece centralizada no rodapé horizontal ou no topo vertical, dentro da safe zone. A seleção legada ocorre na inicialização; o manifesto gerenciado é resolvido a cada processamento/política e usa revisões imutáveis. Snapshots diferidos e clipes já processados não são recompostos durante reenvios. Ver [MAINTENANCE.md](MAINTENANCE.md).
+Novos clipes seguem [VIDEO_BRANDING](VIDEO_BRANDING.md): institucional no topo
+esquerdo, arena no topo direito e arte de patrocinadores em borda inferior adicionada.
+Não há crop da câmera. Dimensões vêm do arquivo real; ausência de patrocinadores
+válidos mantém a altura original. Snapshots v2/políticas anteriores e vídeos finais
+prontos conservam a composição admitida.
 
 ### Normal mode (light_mode=false)
 
-1. aplica a watermark Grava Nóis e, quando `GN_CLIENT_WATERMARK_ENABLED=1`, as logos do cliente, usando `hqCrf` + `hqPreset` (alta qualidade);
-2. aplica crop 9:16 quando `VERTICAL_FORMAT=1` (reframe sem scale forçado);
-3. salva resultado em `highlights_wm/`;
-4. atualiza sidecar com `meta_wm`, `wm_path` e `wm_encode`;
-5. registra metadados no backend;
-6. recebe `upload_url`;
-7. faz `PUT` do arquivo final;
-8. chama finalize;
-9. remove artefatos locais no sucesso.
+1. congela modo, qualidade e assets em `media_policy` antes do encode;
+2. compõe com `hqCrf`/`hqPreset`, uma passagem H.264, áudio copiado;
+3. promove o MP4 final e extrai thumbnail JPEG local desse arquivo;
+4. registra metadados, tamanho e SHA-256 do arquivo final;
+5. envia por URL assinada e chama finalize;
+6. remove vídeo, sidecar e thumbnail somente após sucesso confirmado.
 
 ### Light mode (light_mode=true)
 
-Modo para hardware fraco — a regra de branding é a mesma do modo normal, mas com encode mais leve:
-
-1. aplica a watermark Grava Nóis e as logos opcionais do cliente com `lmCrf` + `lmPreset` (menor custo de CPU);
-2. aplica crop 9:16 quando `VERTICAL_FORMAT=1` (reframe sem scale forçado);
-3. salva resultado em `highlights_wm/`;
-4. atualiza sidecar com `meta_wm`, `wm_path` e `wm_encode`;
-5. registra no backend, faz upload e chama finalize (igual ao modo normal).
+Novos clipes copiam o highlight concatenado sem watermark, crop ou thumbnail local.
+Registro, hash, upload, finalize e recuperação continuam iguais. `lmCrf`/`lmPreset`
+permanecem compatíveis com filas antigas; não causam novo encode no worker leve.
+O perfil de captura RTSP continua inalterado.
 
 ### DEV mode
 
