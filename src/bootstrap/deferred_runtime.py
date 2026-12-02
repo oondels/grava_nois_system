@@ -187,6 +187,8 @@ class DeferredRuntime:
                     self.identity.get("client_id"),
                     venue_id or self.identity.get("venue_id"),
                     catalog=p.watermark.layout,
+                    remote=p.watermark.branding,
+                    camera_id=camera_id,
                     client_enabled=load_client_watermark_enabled(),
                 )
                 primary, client_logo, top_logo = (

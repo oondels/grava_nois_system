@@ -1,3 +1,5 @@
+Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica sem restart, preservando snapshots. Requer API/conversores compatíveis. [Contrato e validação](docs/specs/system/VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # Grava Nóis System — Sistema de Captura de Vídeos
 
 Identidade visual dos novos replays: Grava Nóis no topo esquerdo, arena no topo

@@ -1,3 +1,9 @@
+## 2026-12-02 — Sincronização de faixas por arena
+
+- Recebe faixa consolidada por câmera e logo da arena do catálogo, sem montagem local de patrocinadores.
+- Inventário periódico, capacidade, hash, revisão congelada e hot-reload; conversor preserva campo gerenciado.
+- Mantém modos, metadados, thumbnail e compatibilidade com snapshots anteriores.
+
 # Changelog
 
 ## 2026-12-02 — Rodapé dentro do quadro conforme referência

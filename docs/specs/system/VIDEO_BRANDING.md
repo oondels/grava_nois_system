@@ -98,9 +98,8 @@ para reutilizar PNGs já sincronizados pelo catálogo v2 do device. Por exemplo,
 de configurar os respectivos assets oficiais**. O catálogo atual compartilha
 três assets por device; assets distintos por quadra podem ser provisionados como
 arquivos locais. Não há sincronização automática do branding público da Arena.
-As coordenadas do editor v2 não governam este novo layout. A API não foi alterada. O frontend recebeu apenas ajuste de `cover` para `contain`
-no player/poster/thumbnail, para não recortar o rodapé. Um editor remoto para essa
-composição é etapa futura.
+As coordenadas do editor v2 não governam este novo layout. A primeira entrega local não alterou a API. O frontend recebeu ajuste de `cover` para `contain`
+no player/poster/thumbnail, para não recortar o rodapé. A edição remota de patrocinadores usa o perfil por arena descrito abaixo.
 
 `GN_CLIENT_WATERMARK_ENABLED=0` omite arena e patrocinadores. Não omite a marca
 institucional no modo normal. Não modifica snapshots de clipes já admitidos.
@@ -214,3 +213,38 @@ benchmark em Raspberry Pi nem medição sob captura concorrente.
 
 Validação da correção: 527 testes aprovados, 1 ignorado (câmera opt-in),
 cobertura de branches de domain/application em 92,40%; Ruff e diff-check aprovados.
+
+## Faixas geradas no backend — atualização dinâmica
+
+`processing.watermark.branding` v1 contém clientId, revision, footerHeight, arena
+opcional e cameras (cameraId → referência da faixa pronta ou null). O backend gera
+cada PNG; o device não monta logos individuais. Até quatro patrocinadores por arena,
+editáveis pelo próprio cliente e admin em endpoints específicos. Institucional protegida.
+
+Capacidade `brandingVersion:1` anunciada no inventário. Enquanto MQTT estiver conectado,
+uma thread separada atualiza inventário após 30 s e a cada cinco minutos, incluindo
+resoluções observadas; não consulta a API em DEV. O callback MQTT/captura não espera
+esse trabalho. Sem resolução conhecida, a aplicação aguarda; mudança de proporção
+recebe variante nova. Até lá, contain preserva a faixa disponível sem esticá-la.
+
+Downloads HMAC usam o catálogo existente por device. SHA/dimensões e escrita atômica
+precedem ativação; falha mantém a configuração anterior. Cache local máximo de
+128 PNGs/64 MiB, sem apagar revisões referenciadas. Configuração persiste em
+`GN_SPONSOR_BANNER_JSON` gerenciado e no config.json, preservada por ambos os conversores.
+Não preencher manualmente essa variável para simular confirmação remota.
+
+Perfil remoto aplicado prevalece sobre o JSON local. Cliente divergente/ausente não
+herda marcas. Arena reutiliza a referência clientTop existente; ausência é opcional.
+Faixa já contém fundo/alpha, evitando aplicar opacidade/fundo duas vezes. PNGs mantêm
+contain; quadro segue W×H, com alinhamento de no máximo 1 pixel para fonte ímpar.
+
+Worker imediato e diferido congelam revisão/bytes; retries e arquivos anteriores
+não são recompostos. Novos clipes sem patrocinadores não têm rodapé. Master desativado,
+modo leve e DEV preservam suas regras. Thumbnail vem do arquivo final; AWS inalterada.
+
+Prévia integrada offline, após gerar PNGs com `tools/preview-sponsor-banners.cjs` da API:
+`.venv/bin/python scripts/preview_branding.py --output /diretorio/novo --banner-directory /diretorio/da/api`.
+Evidência local em `/home/oendel/Documentos/grava-nois-patrocinadores-dinamicos-20261202/video`:
+1024×576 e 640×480 permanecem com essas dimensões, 3 s/24 fps e áudio; composição
+1,113 s e 0,735 s no i5-13420H, libx264 medium/CRF18/uma thread. Artes demonstrativas.
+Não equivale à homologação de câmera/Raspberry Pi ou serviços externos.

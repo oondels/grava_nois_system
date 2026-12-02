@@ -46,6 +46,8 @@ Uso:
 
 from __future__ import annotations
 
+from src.config.sponsor_banner import load_branding_env
+
 import json
 import logging
 import os
@@ -217,6 +219,7 @@ class WatermarkConfig:
     """Parâmetros de watermark/branding."""
 
     layout: Optional[dict] = None
+    branding: Optional[dict] = None
     relative_width: float = 0.18
     opacity: float = 0.8
     margin: int = 5
@@ -514,6 +517,7 @@ def _build_from_env() -> OperationalConfig:
             lm_preset=_env_str("GN_LM_PRESET", "veryfast") or "veryfast",
             watermark=WatermarkConfig(
                 layout=_load_watermark_layout_env(),
+                branding=load_branding_env(),
                 relative_width=max(0.01, _env_float("GN_WM_REL_WIDTH", 0.18)),
                 opacity=max(0.0, min(1.0, _env_float("GN_WM_OPACITY", 0.8))),
                 margin=_env_margin(),
@@ -680,6 +684,7 @@ def _apply_json(base: OperationalConfig, data: dict[str, Any]) -> OperationalCon
         lm_preset=_get(proc_d, "lmPreset", base.processing.lm_preset) or "veryfast",
         watermark=WatermarkConfig(
             layout=wm_d.get("layout", base.processing.watermark.layout),
+            branding=wm_d.get("branding", base.processing.watermark.branding),
             relative_width=max(
                 0.01, _get(wm_d, "relativeWidth", base.processing.watermark.relative_width)
             ),

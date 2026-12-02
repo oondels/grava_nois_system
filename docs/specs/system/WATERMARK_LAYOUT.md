@@ -1,3 +1,5 @@
+O inventário inclui capacidade opcional `brandingVersion:1` para [faixas geradas no backend](VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica). Layout v2 continua compatível.
+
 # Watermarks proporcionais v2 e compatibilidade
 
 Novos clipes seguem [VIDEO_BRANDING](VIDEO_BRANDING.md). Este documento descreve o

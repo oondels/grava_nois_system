@@ -1,3 +1,5 @@
+Faixas dinâmicas: perfil remoto por arena, PNG gerado no backend, aplicação sem restart e snapshots preservados. [Contrato](VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # CONFIGURATION.md — Modelo de configuração do grava_nois_system
 
 Branding local por cliente/quadra: `GN_VIDEO_BRANDING_JSON`, descrito em

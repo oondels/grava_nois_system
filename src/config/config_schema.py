@@ -274,6 +274,13 @@ def validate_config_dict(data: dict[str, Any]) -> list[str]:
             f"processing.lmPreset inválido: {lm_preset!r}. Válidos: {sorted(_VALID_PRESETS)}"
         )
 
+    branding = (processing.get("watermark") or {}).get("branding") if isinstance(processing.get("watermark"), dict) else None
+    if branding is not None:
+        try:
+            from src.config.sponsor_banner import validate_branding
+            validate_branding(branding)
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            errors.append(str(error))
     layout = (processing.get("watermark") or {}).get("layout") if isinstance(processing.get("watermark"), dict) else None
     if layout is not None:
         try:

@@ -1,3 +1,5 @@
+Faixas dinâmicas: perfil remoto por arena, PNG gerado no backend, aplicação sem restart e snapshots preservados. [Contrato](VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # Edge Pipeline
 
 ## Contrato diferido v3 (opt-in)

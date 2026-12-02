@@ -398,6 +398,8 @@ class ProcessingWorker:
                         or os.getenv("GN_VENUE_ID")
                         or os.getenv("VENUE_ID"),
                         catalog=_proc_cfg.watermark.layout,
+                        remote=_proc_cfg.watermark.branding,
+                        camera_id=meta.get("camera_id") or self.camera_id,
                         client_enabled=load_client_watermark_enabled(),
                     )
                 meta["media_policy"] = policy

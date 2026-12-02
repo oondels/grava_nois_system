@@ -1,3 +1,5 @@
+Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica sem restart, preservando snapshots. Requer API/conversores compatíveis. [Contrato e validação](system/VIDEO_BRANDING.md#faixas-geradas-no-backend--atualização-dinâmica).
+
 # DESIGN_SPEC - Grava Nois System
 
 Alinhamento com o conversor do host, buffer local e margem legada de 5 px: [CONFIGURATION](system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).

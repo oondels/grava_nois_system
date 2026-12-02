@@ -51,11 +51,15 @@ def validate_bytes(content, asset):
 
 def prepare_assets(layout, directory):
     validate_layout(layout)
+    return prepare_references(layout['assets'].values(), directory)
+
+
+def prepare_references(assets, directory):
     versions = Path(directory) / 'client-versions'
     if Path(directory).is_symlink() or versions.is_symlink():
         raise ValueError('watermark_symlink_rejected')
     versions.mkdir(parents=True, exist_ok=True)
-    for asset in layout['assets'].values():
+    for asset in assets:
         if asset is None:
             continue
         target = versions / (asset['sha256'] + '.png')
@@ -64,6 +68,9 @@ def prepare_assets(layout, directory):
         if target.exists():
             validate_bytes(target.read_bytes(), asset)
             continue
+        revisions = [p for p in versions.glob('*.png') if p.is_file()]
+        if len(revisions) >= 128 or sum(p.stat().st_size for p in revisions) >= 64 * 1024 * 1024:
+            raise ValueError('watermark_cache_limit')
         reply = post('read', {'id': asset['id']})
         content = base64.b64decode(reply['content'], validate=True)
         validate_bytes(content, asset)
@@ -83,11 +90,15 @@ def prepare_assets(layout, directory):
 def verify_local_assets(layout, directory):
     """Verify every staged asset before restoring a pending configuration; never download at boot."""
     validate_layout(layout)
+    return verify_references(layout['assets'].values(), directory)
+
+
+def verify_references(assets, directory):
     directory = Path(directory)
     versions = directory / 'client-versions'
     if directory.is_symlink() or versions.is_symlink():
         raise ValueError('watermark_symlink_rejected')
-    for asset in layout['assets'].values():
+    for asset in assets:
         if asset is None:
             continue
         target = versions / (asset['sha256'] + '.png')
@@ -150,4 +161,4 @@ def sync_inventory(config, directory, camera_directories):
                     frames[camera_id] = {'width': w, 'height': h}; break
             except Exception:
                 continue
-    post('runtime', {'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames})
+    post('runtime', {'brandingVersion': 1, 'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames})

@@ -105,8 +105,33 @@ def freeze_asset(path, directory):
     return str(target), info
 
 
-def snapshot_branding(primary, client_id, venue_id, catalog=None, client_enabled=True):
-    selected = select_branding(client_id, venue_id)
+def snapshot_branding(
+    primary, client_id, venue_id, catalog=None, client_enabled=True, remote=None, camera_id=None
+):
+    selected = select_branding(client_id, venue_id) if remote is None else {}
+    if remote is not None:
+        from src.config.sponsor_banner import validate_branding
+        from src.config.video_branding import DEFAULTS
+
+        remote = validate_branding(remote)
+        # A remote profile is authoritative, including an explicitly empty banner.
+        # Unknown/reassigned tenants never inherit the former customer's artwork.
+        selected = {"options": dict(DEFAULTS)}
+        if remote["clientId"] == client_id and venue_id:
+            asset = remote["cameras"].get(camera_id)
+            selected["options"].update(
+                footerHeight=remote["footerHeight"], footerOpacity=0, logoOpacity=1
+            )
+            if asset:
+                selected["sponsors"] = "client-versions/" + asset["sha256"] + ".png"
+            if remote.get("arena"):
+                selected["arena"] = "client-versions/" + remote["arena"]["sha256"] + ".png"
+            elif (catalog or {}).get("assets", {}).get("clientTop"):
+                selected["arena"] = "catalog:clientTop"
+            elif (Path(primary).parent / "client_logo_top_wm.png").is_file():
+                selected["arena"] = "client_logo_top_wm.png"
+            elif (Path(primary).parent / "client_logo_top.png").is_file():
+                selected["arena"] = "client_logo_top.png"
     root = Path(primary).parent
     paths, assets = {}, {}
 
@@ -139,6 +164,13 @@ def snapshot_branding(primary, client_id, venue_id, catalog=None, client_enabled
         try:
             source = resolve(reference) if reference else Path(primary)
             paths[slot], assets[slot] = freeze_asset(source, root)
+            expected = None
+            if remote and slot == "sponsors":
+                expected = remote["cameras"].get(camera_id)
+            elif remote and slot == "arena":
+                expected = remote.get("arena")
+            if expected and assets[slot]["sha256"] != expected["sha256"]:
+                raise ValueError("branding_remote_asset_changed")
         except (OSError, ValueError, subprocess.SubprocessError):
             if slot == "institutional":
                 raise ValueError("branding_institutional_unavailable") from None
@@ -148,6 +180,7 @@ def snapshot_branding(primary, client_id, venue_id, catalog=None, client_enabled
             paths[slot], assets[slot] = None, None
     return {
         "version": 2,
+        "remote_revision": remote["revision"] if remote else None,
         "options": selected["options"],
         "paths": paths,
         "assets": assets,
