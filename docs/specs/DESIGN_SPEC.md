@@ -1,5 +1,9 @@
 # DESIGN_SPEC - Grava Nois System
 
+Alinhamento com o conversor do host, buffer local e margem legada de 5 px: [CONFIGURATION](system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).
+
+Correção da rejeição remota de cameras[].venueId e preservação do vínculo em reinício/snapshot: [diagnóstico e compatibilidade](system/CAMERA_VENUE_ASSIGNMENTS.md#rejeição-de-camerasvenueid-na-configuração-remota).
+
 Novos clipes fixed/rental enviam e armazenam camera_id; filas anteriores preservam o contrato original. Fixed continua exigindo vínculo câmera–quadra válido. API deve ser atualizada antes do edge.
 
 Controle de rajadas MQTT de captura: fila persistente com envio dedicado limitado, confirmação PUBACK e redução de falhas repetidas. Arquitetura em [system/ARCHITECTURE.md](system/ARCHITECTURE.md) e atualização/teste em [system/OPERATIONS.md](system/OPERATIONS.md#eventos-de-captura-na-reconexão-mqtt).

@@ -39,6 +39,20 @@ class ManagedCameraConfigTests(unittest.TestCase):
         ]})
         self.assertEqual(venues, [cfg.venue_id for cfg in configs])
 
+    def test_env_camera_fallback_preserves_court_after_managed_env_persistence(self):
+        venue = "22222222-2222-4222-8222-222222222222"
+        for key in ("venue_id", "venueId"):
+            with self.subTest(key=key):
+                cameras = [{"id": "cam2", "rtsp_url": "rtsp://camera.example/live", key: venue}]
+                configs = self._load({}, {"GN_CAMERAS_JSON": json.dumps(cameras)})
+                self.assertEqual([(cfg.camera_id, cfg.venue_id) for cfg in configs], [("cam2", venue)])
+
+    def test_invalid_env_court_cannot_fall_back_to_primary_camera(self):
+        for venue in (None, "", "invalid"):
+            with self.subTest(venue=venue):
+                cameras = [{"id": "cam2", "rtsp_url": "rtsp://camera.example/live", "venue_id": venue}]
+                self.assertEqual([], self._load({}, {"GN_CAMERAS_JSON": json.dumps(cameras)}))
+
     def test_empty_managed_array_disables_all_sources_without_legacy_fallback(self) -> None:
         self.assertEqual([], self._load({"version": 1, "cameras": []}))
 

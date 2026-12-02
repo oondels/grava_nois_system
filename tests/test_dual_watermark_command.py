@@ -69,7 +69,7 @@ class DualWatermarkCommandTests(unittest.TestCase):
             self.assertEqual(inputs, [str(inp), str(primary), str(top)])
             filt = cmd[cmd.index("-filter_complex") + 1]
             self.assertIn("[2:v]scale=161:-1", filt)
-            self.assertIn("[v1][wm_top]overlay=x=24:y=24[v]", filt)
+            self.assertIn("[v1][wm_top]overlay=x=5:y=5[v]", filt)
 
     def test_missing_client_logos_are_omitted_without_blocking_encoding(self):
         for bottom_exists, top_exists in ((False, False), (False, True), (True, False)):

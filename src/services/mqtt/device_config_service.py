@@ -72,6 +72,7 @@ _ALLOWED_KEYS_BY_PATH: dict[tuple[str, ...], set[str]] = {
     ("capture", "v4l2"): {"device", "framerate", "videoSize"},
     ("cameras", "*"): {
         "id",
+        "venueId",
         "name",
         "enabled",
         "sourceType",
@@ -388,6 +389,8 @@ class DeviceConfigService:
         _validate_signature(payload, desired_hash, self.device_secret)
         _validate_hash(desired_config, desired_hash)
         _validate_remote_config(desired_config)
+        if self.venue_id is None and any("venueId" in camera for camera in desired_config["cameras"]):
+            raise RemoteConfigError("camera_venue_requires_fixed_device")
 
         state = self._load_state()
         current_config = self._load_current_config()
@@ -1144,6 +1147,7 @@ def _build_state_snapshot_config(config_path: Path | None = None) -> dict[str, A
         "cameras": [
             {
                 "id": camera.id,
+                **({"venueId": camera.venue_id} if camera.venue_id is not None else {}),
                 "name": camera.name,
                 "enabled": camera.enabled,
                 "sourceType": camera.source_type,

@@ -7,6 +7,14 @@
 
 ## Unreleased
 
+- `fix(config)`: conversor rejeita quadra inválida, aliases divergentes e vínculo rental antes da escrita; valida buffer local e impede perda de override manual no JSON sem ampliar o contrato MQTT. Instruções RTSP não expõem credenciais.
+- `fix(video)`: alinha margem legada padrão em 5 px entre conversor, loader e processamento; preserva valores explícitos, inclusive margem zero, layouts v2 e snapshots armazenados.
+- `test(config)`: contrato cruzado com host valida aplicação assinada e duas recriações consecutivas, preservando quadras, hash e buffer; cobre defaults, rejeições sem escrita e configurações fixed/rental com watermark v2.
+
+- `fix(config)`: permite cameras[].venueId na configuração remota fixed com UUID validado; mantém campos desconhecidos/sensíveis e vínculos rental rejeitados.
+- `fix(config)`: preserva a quadra por câmera no snapshot reportado, no arquivo operacional gerenciado, no conversor env_to_config e na leitura legada de GN_CAMERAS_JSON. Vínculo inválido nesse JSON não pode cair silenciosamente na câmera principal.
+- `test(config)`: reproduz a rejeição original e a perda do vínculo ao regenerar; cobre recepção assinada, pending_restart, aplicação no startup, snapshot, UUID inválido, campos proibidos, rental e preservação no fallback. Sem operação física ou alteração de API, schema_version, filas e retenção.
+
 - `fix(video)`: envia camera_id em novos clipes independentemente de venueId explícito, preserva origem nos reenvios e mantém compatibilidade das filas antigas. API rental aceita e persiste câmera/dispositivo e rejeita conflito de origem. Sem nova migration; publicar API antes do edge.
 
 - `fix(video)`: omite com aviso logos do cliente ausentes no encode, em vez de bloquear o processamento e consumir retries; preserva a marca institucional obrigatória e as demais logos. Testes cobrem os filtros horizontal/vertical e layout v2, além de geração real com FFmpeg sem imagens do cliente.
