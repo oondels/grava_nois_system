@@ -237,8 +237,8 @@ class DeviceConfigService:
             if os.getenv('DEV', '').lower() not in {'1', 'true', 'yes'} and self.mqtt_client.is_connected:
                 try:
                     self._sync_inventory()
-                except Exception:
-                    mqtt_logger.warning('Watermark inventory sync unavailable')
+                except Exception as error:
+                    self._log_inventory_failure(error)
                 if self._restart_stop.wait(270):
                     break
 
@@ -249,6 +249,15 @@ class DeviceConfigService:
         cameras = load_capture_configs(root, get_effective_config().capture.segment_seconds)
         sync_inventory(self._load_current_config(), root / 'files',
                        {c.camera_id: c.buffer_dir for c in cameras})
+
+    @staticmethod
+    def _log_inventory_failure(error):
+        from src.services.watermark_catalog import CatalogHTTPError
+        # Only the typed transport error has a safe, bounded diagnostic string.
+        if isinstance(error, CatalogHTTPError):
+            mqtt_logger.warning('Watermark inventory sync unavailable: %s', error)
+        else:
+            mqtt_logger.warning('Watermark inventory sync unavailable')
 
     def stop(self) -> None:
         self._restart_stop.set()
@@ -640,8 +649,8 @@ class DeviceConfigService:
         try:
             if os.getenv('DEV', '').lower() not in {'1', 'true', 'yes'}:
                 self._sync_inventory()
-        except Exception:
-            mqtt_logger.warning('Watermark inventory sync unavailable')
+        except Exception as error:
+            self._log_inventory_failure(error)
         return published
 
     def publish_state_snapshot(self, *, request_id: str | None = None) -> bool:

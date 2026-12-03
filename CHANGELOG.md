@@ -1,3 +1,9 @@
+## 2026-12-03 — Recuperação do catálogo de logos
+
+- Reimporta PNGs locais íntegros quando o runtime recebe 404 watermark_asset_not_found; publica referências do próprio device sem alterar layout/configuração, arquivos ou snapshots.
+- Mantém uma tentativa de recuperação por sincronização, erros de HTTP sanitizados e validação de hash/dimensões dos retornos. Exige frontend compatível e salvamento explícito para confirmar novas referências.
+- Testes locais com arquivos/HTTP simulados; sem operação em dispositivos ou API real.
+
 ## 2026-12-02 — Escolha de cor do fundo das logos
 
 - Renderiza preto/branco conforme backgroundColor de cada placement, com preto como padrão ausente. Anuncia capacidade adicional, preserva snapshots e usa a mesma passagem FFmpeg.

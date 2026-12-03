@@ -1,5 +1,6 @@
 """Signed, bounded image catalog transport; never accepts remote filesystem paths."""
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ from pathlib import Path
 import struct
 import tempfile
 import urllib.request
+from urllib.error import HTTPError
 from urllib.parse import urlparse
 from src.security.request_signer import sign_request
 from src.config.watermark_layout import SLOTS, validate_layout
@@ -15,6 +17,15 @@ from src.config.watermark_layout import SLOTS, validate_layout
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise ValueError('watermark_redirect_rejected')
+
+
+class CatalogHTTPError(ValueError):
+    """Bounded diagnostic; never include response bodies, URLs or credentials."""
+    def __init__(self, status, missing_asset=False):
+        self.status = status
+        self.missing_asset = missing_asset
+        reason = ':watermark_asset_not_found' if missing_asset else ''
+        super().__init__(f'watermark_catalog_http_{status}{reason}')
 
 
 def post(action, payload):
@@ -38,6 +49,16 @@ def post(action, payload):
         if not data.get('success') or not isinstance(data.get('data'), dict):
             raise ValueError()
         return data['data']
+    except HTTPError as error:
+        missing_asset = False
+        try:
+            reply = json.loads(error.read(4096))
+            missing_asset = error.code == 404 and isinstance(reply, dict) and reply.get('message') == 'watermark_asset_not_found'
+        except Exception:
+            pass
+        finally:
+            error.close()
+        raise CatalogHTTPError(error.code, missing_asset) from None
     except Exception:
         raise ValueError('watermark_catalog_transfer_failed') from None
 
@@ -107,6 +128,27 @@ def verify_references(assets, directory):
         validate_bytes(target.read_bytes(), asset)
 
 
+def recover_inventory_assets(layout, directory):
+    """Reimport verified local bytes under the signed device, without editing config/jobs."""
+    validate_layout(layout)
+    verify_local_assets(layout, directory)
+    candidate = copy.deepcopy(layout)
+    for slot, asset in layout['assets'].items():
+        if asset is None:
+            continue
+        target = Path(directory) / 'client-versions' / (asset['sha256'] + '.png')
+        # Recheck the bytes actually sent, not just the earlier filesystem preflight.
+        content = target.read_bytes()
+        validate_bytes(content, asset)
+        ref = post('import', {'slot': slot, 'content': base64.b64encode(content).decode()})
+        candidate['assets'][slot] = ref
+        validate_layout(candidate)
+        # Keep local content-addressed files and frozen jobs valid across recovery.
+        if any(ref[key] != asset[key] for key in ('sha256', 'width', 'height')):
+            raise ValueError('watermark_recovery_content_changed')
+    return candidate['assets']
+
+
 def snapshot_layout(layout, camera_id, directory):
     """No network in processing. Config activation already staged verified immutable bytes."""
     import copy
@@ -161,4 +203,12 @@ def sync_inventory(config, directory, camera_directories):
                     frames[camera_id] = {'width': w, 'height': h}; break
             except Exception:
                 continue
-    post('runtime', {'logoBackgroundColorVersion': 1, 'logoBackgroundVersion': 1, 'finalClipEditorVersion': 1, 'brandingVersion': 1, 'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames})
+    inventory = {'logoBackgroundColorVersion': 1, 'logoBackgroundVersion': 1, 'finalClipEditorVersion': 1, 'brandingVersion': 1, 'layoutVersion': 2, 'clientEnabled': wm['clientEnabled'] if wm else os.getenv('GN_CLIENT_WATERMARK_ENABLED', '1').lower() in {'1', 'true', 'yes', 'on'}, 'assets': assets, 'frames': frames}
+    try:
+        post('runtime', inventory)
+    except CatalogHTTPError as error:
+        if not wm or not error.missing_asset:
+            raise
+        inventory['assets'] = recover_inventory_assets(wm, directory)
+        # One recovery per synchronization; failure leaves config and local files intact.
+        post('runtime', inventory)

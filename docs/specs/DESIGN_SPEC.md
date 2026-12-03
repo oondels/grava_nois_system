@@ -2,6 +2,9 @@ Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica se
 
 # DESIGN_SPEC - Grava Nois System
 
+Recuperação de catálogo de logos por reimportação HMAC de arquivos locais íntegros,
+sem alteração automática de configuração ou filas: [WATERMARK_LAYOUT](system/WATERMARK_LAYOUT.md#recuperação-de-referências-ausentes-no-catálogo).
+
 Alinhamento com o conversor do host, buffer local e margem legada de 5 px: [CONFIGURATION](system/CONFIGURATION.md#alinhamento-com-o-provisionamento-2026-11-11).
 
 Correção da rejeição remota de cameras[].venueId e preservação do vínculo em reinício/snapshot: [diagnóstico e compatibilidade](system/CAMERA_VENUE_ASSIGNMENTS.md#rejeição-de-camerasvenueid-na-configuração-remota).

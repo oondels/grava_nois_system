@@ -21,6 +21,31 @@ A fila limitada do serviço de configuração executa transferências fora do ca
 
 ## Configuração e operação
 
+### Recuperação de referências ausentes no catálogo
+
+Se publicar o inventário retornar HTTP 404 com a mensagem exata
+`watermark_asset_not_found`, o edge verifica todos os arquivos do layout ativo em
+`client-versions` (SHA-256, dimensões, PNG, tamanho e ausência de symlinks) antes
+de reimportá-los pelos endpoints HMAC existentes. Cada importação pertence ao
+device autenticado, sem consultar ou reutilizar o cadastro de outro device.
+Só aceita novas referências com o mesmo hash/dimensões e tenta publicar novamente
+uma vez por sincronização. Outros erros HTTP, inclusive 404 de rota, não iniciam
+essa recuperação. Logs HTTP mostram apenas status e motivo permitido, sem corpo,
+URL ou credenciais. Falhas locais continuam com diagnóstico genérico.
+
+O inventário recuperado não altera config.json, .env, geometria, arquivos ou filas.
+O frontend compatível troca apenas IDs de imagens idênticas no rascunho; o admin
+precisa salvar o layout com versão esperada e aguardar o report de aplicação.
+Até salvar, uma nova sincronização pode repetir a importação, deduplicada pela API.
+Referências ausentes com arquivo local perdido/corrompido requerem recuperação
+assistida; não se substitui silenciosamente por uma logo legada. Faixas geradas
+pela API continuam seguindo a reconciliação por arena, separada deste inventário.
+
+Publicar frontend e edge compatíveis, sincronizar, conferir a prévia e salvar.
+Sem novos endpoints, migrations ou campos de configuração. O retorno ao edge
+anterior não interpreta dados novos, mas volta a falhar na recuperação de catálogo.
+Validação local com HTTP/arquivos sintéticos não comprova aplicação em produção.
+
 - `GN_WATERMARK_LAYOUT_JSON`: JSON compacto gerenciado pelo fluxo remoto; não preencher manualmente para ativar a funcionalidade pela primeira vez.
 - `GN_CLIENT_WATERMARK_ENABLED`: chave global; persistida junto ao layout. O conversor usa seu valor ao reconstruir o JSON. Alteração manual de `.env` segue o fluxo habitual de aplicação/recriação.
 - `GN_API_BASE`: endereço acessível pelo container. HTTPS por padrão; somente no laboratório, `GN_MAINTENANCE_ALLOW_INSECURE_HTTP=1` permite HTTP e é recusado com `NODE_ENV=production`.

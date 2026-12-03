@@ -2,6 +2,10 @@ Faixas dinâmicas: o backend gera PNG por arena; o device sincroniza e aplica se
 
 # Grava Nóis System — Sistema de Captura de Vídeos
 
+Inventário de logos com `watermark_asset_not_found`: recuperação a partir de PNGs
+locais verificados, sem apagar arquivos ou filas. Requer sincronização e salvamento
+explícito pelo editor compatível. [Procedimento e limites](docs/specs/system/WATERMARK_LAYOUT.md#recuperação-de-referências-ausentes-no-catálogo).
+
 Identidade visual dos novos replays: Grava Nóis no topo esquerdo, arena no topo
 direito e patrocinadores sobrepostos na parte inferior do quadro, mantendo as
 dimensões do vídeo e cobrindo aproximadamente 13,89% da altura da cena. Normal gera
